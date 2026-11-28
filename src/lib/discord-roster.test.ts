@@ -27,4 +27,16 @@ describe("one Discord roster per tournament", () => {
     expect(result.fullList).toContain("Team 39");
     expect(result.payload.attachments).toHaveLength(1);
   });
+  it("escapes Markdown in names so a nickname cannot change the following teams' layout", () => {
+    const result = rosterPayload("Rising Cup #1", "cup", [
+      { id: "a", name: "Team AliAqs", players: [{ name: "Chillin`", rating: 5750, captain: false, position: 0 }] },
+      { id: "b", name: "МЫ ВАС ЧПОКНЕМ", players: [{ name: "Hicario", rating: 5000, captain: true, position: 0 }] },
+      { id: "c", name: "Anti Alibek", players: [{ name: "Sula_Joker", rating: 1500, captain: false, position: 0 }] },
+    ]);
+    const description = result.payload.embeds[0]?.description ?? "";
+    expect(description).toContain("Chillin\\` `5750`");
+    expect(description).toContain("🏅 ***МЫ ВАС ЧПОКНЕМ*** `5000 ммр`");
+    expect(description).toContain("🏅 ***Anti Alibek*** `1500 ммр`");
+    expect(description).toContain("Sula\\_Joker `1500`");
+  });
 });

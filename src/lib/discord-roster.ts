@@ -1,9 +1,14 @@
 export type RosterTeam = { id: string; name: string; players: { name: string; rating: number | null; captain: boolean; position: number }[] };
 
+/** Пользовательские названия не должны менять Markdown-разметку всего сообщения. */
+function discordText(value: string) {
+  return value.replace(/\s+/g, " ").trim().replace(/([\\`*_{}\[\]()#+\-.!|<>~])/g, "\\$1");
+}
+
 export function rosterPayload(title: string, tournamentId: string, teams: RosterTeam[]) {
   const blocks = teams.map((team) => {
     const total = team.players.filter((p) => p.position < 5).reduce((sum, p) => sum + (p.rating ?? 0), 0);
-    return `🏅 ***${team.name}*** \`${total} ммр\`\n${team.players.map((p) => `${p.name} \`${p.rating ?? "—"}\`${p.captain ? " ⭐" : ""}${p.position >= 5 ? " (замена)" : ""}`).join("\n")}`;
+    return `🏅 ***${discordText(team.name)}*** \`${total} ммр\`\n${team.players.map((p) => `${discordText(p.name)} \`${p.rating ?? "—"}\`${p.captain ? " ⭐" : ""}${p.position >= 5 ? " (замена)" : ""}`).join("\n")}`;
   });
   const description = blocks.join("\n\n") || "Пока нет подтверждённых команд.";
   const chunks: string[] = [];
