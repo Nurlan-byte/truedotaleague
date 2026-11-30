@@ -107,7 +107,7 @@ function ChampionsPage() {
                 );
               })}
             </section>
-            <p className="mt-10 text-center text-sm"><Link to="/archive" className="text-gold underline-offset-4 hover:underline">Полный архив с сетками →</Link></p>
+            <p className="mt-10 text-center text-sm"><Link to="/archive" className="text-gold underline-offset-4 hover:underline">Полный архив результатов →</Link></p>
           </>
         )}
       </div>

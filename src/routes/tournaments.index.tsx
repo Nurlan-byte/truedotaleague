@@ -15,7 +15,6 @@ import {
   formatPrize,
   freePlaces,
   sortCatalog,
-  teamsThatPlayed,
   nextMatch,
   type ApplicationStatus,
   type CatalogSort,
@@ -23,6 +22,7 @@ import {
 import { setReturnTo } from "@/lib/return-to";
 import { DIVISIONS, divisionOf, isDivision, type Division } from "@/lib/divisions";
 import { Button } from "@/components/ui/button";
+import { FREEDOM_KEY } from "@/lib/freedom";
 
 export const Route = createFileRoute("/tournaments/")({
   head: () => ({
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/tournaments/")({
       { title: "Турниры по Dota 2 в Казахстане — TrueDotaLeague" },
       {
         name: "description",
-        content: "Amateur Cup, Rising Cup, Challenger Cup и TDL Freedom League: регистрация команд, сетки, расписание и результаты Dota 2 в Казахстане.",
+        content: "Amateur Cup, Rising Cup, Challenger Cup и TDL Freedom League: регистрация команд, призёры и результаты Dota 2 в Казахстане.",
       },
       { property: "og:title", content: "Турниры TrueDotaLeague" },
       { property: "og:description", content: "Amateur Cup, Rising Cup, Challenger Cup и основная TDL Freedom League: регистрация, расписание и результаты." },
@@ -149,7 +149,7 @@ function TournamentCard({ t, application }: { t: CatalogItem; application?: Appl
   const { user } = useMyApplications();
   const accepted = t.tournament_participants.length;
   const winner = t.placements.find((p) => p.place === 1);
-  const next = nextMatch(t.matches);
+  const next = t.legacy_id === FREEDOM_KEY ? nextMatch(t.matches) : null;
   const nameOf = (id: string | null) => t.tournament_participants.find((p) => p.team_id === id)?.team_name ?? "—";
   const prize = formatPrize(t);
   const open = () => navigate({ to: "/tournaments/$tournamentId", params: { tournamentId: t.id } });
@@ -234,7 +234,7 @@ function TournamentCard({ t, application }: { t: CatalogItem; application?: Appl
       details = (
         <>
           {winner && <span className="block font-semibold text-foreground">🏆 Победитель: {winner.team_name}</span>}
-          <span className="block">Команд сыграло: {teamsThatPlayed(t.matches)}</span>
+          <span className="block">Участников: {accepted}</span>
         </>
       );
       action = (

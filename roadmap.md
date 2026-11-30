@@ -17,3 +17,6 @@
 - [x] Port draft from "Immortal Draft" project → /draft page, «Драфт» in menu
 - [x] Admin-only full tournament deletion with confirmation, related data cleanup and verification
 - Rising Cup: свой Discord-вебхук (по дивизиону)
+- [x] Убрать публичные сетки и создание сеток кубков, сохранив старые данные
+- [x] Добавить ручное объявление 1–3 мест и проверить публикацию итогов на странице турнира
+- [x] Сохранить календарь, матчи и таблицу Freedom League

@@ -6,7 +6,7 @@ import { Archive, Medal, Search } from "lucide-react";
 import { TeamLogo } from "@/components/TeamLogo";
 import { LoadingPanel, TournamentImage } from "@/components/league";
 import { catalogQuery } from "@/lib/league-api";
-import { formatLeagueDate, sortCatalog, teamsThatPlayed } from "@/lib/league";
+import { formatLeagueDate, sortCatalog } from "@/lib/league";
 
 export const Route = createFileRoute("/archive")({
   head: () => ({
@@ -14,7 +14,7 @@ export const Route = createFileRoute("/archive")({
       { title: "Архив турниров — TrueDotaLeague" },
       { name: "description", content: "Завершённые турниры лиги по Dota 2: чемпионы, итоговые места и TDL points." },
       { property: "og:title", content: "Архив турниров TrueDotaLeague" },
-      { property: "og:description", content: "История турниров лиги: сетки, результаты и победители." },
+      { property: "og:description", content: "История турниров лиги: призёры, итоговые места и победители." },
       { property: "og:type", content: "website" },
       ...seoUrl("/archive").meta,
       { name: "twitter:card", content: "summary_large_image" },
@@ -72,7 +72,7 @@ function ArchivePage() {
                     <div className="min-w-0 flex-1">
                       <p className="break-words font-bold text-foreground">{t.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        {formatLeagueDate(t.starts_at, false) ?? "Дата не указана"} · команд сыграло: {teamsThatPlayed(t.matches)}
+                        {formatLeagueDate(t.starts_at, false) ?? "Дата не указана"} · участников: {t.tournament_participants.length}
                       </p>
                       {top.length > 0 && (
                         <ul className="mt-2 space-y-1">

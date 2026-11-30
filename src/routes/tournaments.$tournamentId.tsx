@@ -4,12 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { BookOpen, CalendarClock, MapPin, Medal, Trophy, Users, Wifi } from "lucide-react";
 import { ApplyDialog } from "@/components/ApplyDialog";
-import { BracketView } from "@/components/BracketView";
-import { GroupStage } from "@/components/GroupStage";
-import { MatchSchedule } from "@/components/MatchSchedule";
 import { TeamLogo } from "@/components/TeamLogo";
 import { ConfirmedTeams } from "@/components/tournament/ConfirmedTeams";
-import { MatchScoreDialog } from "@/components/tournament/MatchScoreDialog";
+import { TournamentPodium } from "@/components/tournament/TournamentPodium";
 import { LoadingPanel, SafeMarkdown, StatusBadge, TournamentImage } from "@/components/league";
 import { useMyApplications } from "@/hooks/use-my-applications";
 import { tournamentQuery } from "@/lib/league-api";
@@ -26,6 +23,7 @@ import { setReturnTo } from "@/lib/return-to";
 import { StaffPanel } from "@/components/StaffPanel";
 import { useAdmin } from "@/hooks/use-admin";
 import { isStaffQuery } from "@/lib/league-admin";
+import { FREEDOM_KEY } from "@/lib/freedom";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   validateSearch: (search: Record<string, unknown>): { apply?: boolean } =>
@@ -33,7 +31,7 @@ export const Route = createFileRoute("/tournaments/$tournamentId")({
   loader: async ({ params }) => ({ seo: await seoTournament(params.tournamentId) }),
   head: ({ params, loaderData }) => {
     const title = loaderData?.seo ? `${loaderData.seo.title} — турнир Dota 2 | TrueDotaLeague` : "Турнир по Dota 2 — TrueDotaLeague";
-    const description = loaderData?.seo?.description || `${loaderData?.seo?.title ?? "Турнир"} — турнир по Dota 2 в Казахстане: участники, расписание, сетка и итоги на TrueDotaLeague.`;
+    const description = loaderData?.seo?.description || `${loaderData?.seo?.title ?? "Турнир"} — турнир по Dota 2 в Казахстане: участники и итоговые места на TrueDotaLeague.`;
     const url = seoUrl(`/tournaments/${params.tournamentId}`);
     return {
       meta: [
@@ -70,7 +68,6 @@ function TournamentPage() {
   const { data: t, isLoading, error } = useQuery({ ...tournamentQuery(tournamentId), refetchInterval: 15000 });
   const { user, byTournament, rejectReason, teams: myTeams } = useMyApplications();
   const [applyOpen, setApplyOpen] = useState(false);
-  const [editingMatchId, setEditingMatchId] = useState<string | null>(null);
   const { isAdmin } = useAdmin();
   const staff = useQuery(isStaffQuery(tournamentId, user?.id));
   const isStaff = isAdmin || !!staff.data;
@@ -104,8 +101,7 @@ function TournamentPage() {
   const myIds = new Set(myTeams.map((x) => x.id));
   const myPart = t.tournament_participants.find((p) => myIds.has(p.team_id));
   const myId = myPart?.team_id ?? null;
-  const highlight = myId ? [myId] : [];
-  const hasSchedule = vm.bracket.length > 0 || vm.groupMatches.length > 0;
+  const isFreedom = t.legacy_id === FREEDOM_KEY;
 
   const applyClick = () => {
     if (!user) {
@@ -185,7 +181,7 @@ function TournamentPage() {
         </div>
       </header>
 
-      {myPart && myId && <MyTeamPanel teamId={myId} name={myPart.team_name} logo={myPart.logo_url} vm={vm} placement={placements.find((p) => p.team_id === myId)?.place} />}
+      {myPart && myId && <MyTeamPanel teamId={myId} name={myPart.team_name} logo={myPart.logo_url} vm={vm} placement={placements.find((p) => p.team_id === myId)?.place} showMatches={isFreedom} />}
 
       {user && isStaff && <StaffPanel t={t} isAdmin={isAdmin} isStaff={isStaff} userId={user.id} />}
 
@@ -239,27 +235,13 @@ function TournamentPage() {
         )}
       </Section>
 
-      <Section title="Расписание матчей">
-        {hasSchedule ? (
-          <MatchSchedule teams={vm.teams} groupMatches={vm.groupMatches} bracket={vm.bracket} highlight={highlight} />
-        ) : (
-          <p className="text-sm text-muted-foreground">Расписание ещё не опубликовано.</p>
-        )}
-      </Section>
-
-      {vm.groups.length > 0 && (
-        <Section title="Групповой этап">
-          <GroupStage groups={vm.groups} matches={vm.groupMatches} readOnly />
+      {!isFreedom && (
+        <Section title="Результаты турнира" id="results">
+          <TournamentPodium placements={t.placements} participants={t.tournament_participants} />
         </Section>
       )}
 
-      {vm.bracket.length > 0 && (
-        <Section title="Плей-офф">
-          <BracketView matches={vm.bracket} teams={vm.teams} readOnly highlight={highlight} {...(user && isStaff ? { onEditMatch: setEditingMatchId } : {})} />
-        </Section>
-      )}
-
-      {placements.length > 0 && (
+      {isFreedom && placements.length > 0 && (
         <Section title="Итоговые места" id="results">
           <ul className="space-y-1.5">
             {placements.map((p) => {
@@ -285,20 +267,15 @@ function TournamentPage() {
       )}
 
       <ApplyDialog tournamentId={t.id} title={t.title} open={applyOpen} onOpenChange={setApplyOpen} />
-      {user && isStaff && editingMatchId && (() => {
-        const match = t.matches.find((m) => m.id === editingMatchId);
-        if (!match?.team_a_id || !match.team_b_id) return null;
-        return <MatchScoreDialog key={match.id} match={match} nameA={vm.teams.find((team) => team.id === match.team_a_id)?.name ?? "Команда A"} nameB={vm.teams.find((team) => team.id === match.team_b_id)?.name ?? "Команда B"} onClose={() => setEditingMatchId(null)} />;
-      })()}
     </div>
   );
 }
 
-function MyTeamPanel({ teamId, name, logo, vm, placement }: { teamId: string; name: string; logo: string | null; vm: ReturnType<typeof toViewModel>; placement?: number }) {
-  const all = [...vm.groupMatches, ...vm.bracket].filter((m) => m.teamA === teamId || m.teamB === teamId);
+function MyTeamPanel({ teamId, name, logo, vm, placement, showMatches }: { teamId: string; name: string; logo: string | null; vm: ReturnType<typeof toViewModel>; placement?: number; showMatches: boolean }) {
+  const all = showMatches ? [...vm.groupMatches, ...vm.bracket].filter((m) => m.teamA === teamId || m.teamB === teamId) : [];
   const open = all.filter((m) => m.scoreA === null || m.scoreB === null);
   const next = [...open].sort((a, b) => (a.scheduledAt ?? "9").localeCompare(b.scheduledAt ?? "9"))[0];
-  const lostPlayoff = vm.bracket.some((m) => (m.teamA === teamId || m.teamB === teamId) && m.scoreA !== null && m.scoreB !== null && m.scoreA !== m.scoreB && (m.scoreA > m.scoreB ? m.teamB : m.teamA) === teamId);
+  const lostPlayoff = showMatches && vm.bracket.some((m) => (m.teamA === teamId || m.teamB === teamId) && m.scoreA !== null && m.scoreB !== null && m.scoreA !== m.scoreB && (m.scoreA > m.scoreB ? m.teamB : m.teamA) === teamId);
   const opp = next ? (next.teamA === teamId ? next.teamB : next.teamA) : null;
   const oppName = opp ? (vm.teams.find((x) => x.id === opp)?.name ?? "—") : "соперник определится позже";
   return (
@@ -321,9 +298,9 @@ function MyTeamPanel({ teamId, name, logo, vm, placement }: { teamId: string; na
       ) : lostPlayoff ? (
         <p className="text-sm text-muted-foreground">Команда завершила выступление в плей-офф.</p>
       ) : (
-        <p className="text-sm text-muted-foreground">Сетка ещё не создана — администрация турнира опубликует её, и здесь появится ваш первый матч.</p>
+        <p className="text-sm text-muted-foreground">{showMatches ? "Календарь матчей ещё не опубликован." : "Итоговое место появится здесь после объявления призёров."}</p>
       )}
-      {all.length > 0 && <p className="text-xs text-muted-foreground">Матчи вашей команды подсвечены в расписании и сетке.</p>}
+      {showMatches && all.length > 0 && <p className="text-xs text-muted-foreground">Матчи вашей команды подсвечены в расписании.</p>}
     </section>
   );
 }

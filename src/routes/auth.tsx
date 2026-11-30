@@ -13,7 +13,7 @@ export const Route = createFileRoute("/auth")({
         content: "Войдите в TrueDotaLeague через Discord, чтобы участвовать в турнирах и следить за рейтингом команд.",
       },
       { property: "og:title", content: "Вход через Discord — TrueDotaLeague" },
-      { property: "og:description", content: "Вход в TrueDotaLeague через Discord. Турниры, сетки и TDL points." },
+      { property: "og:description", content: "Вход в TrueDotaLeague через Discord. Турниры, призёры и TDL points." },
       { property: "og:type", content: "website" },
       NOINDEX,
       { name: "twitter:card", content: "summary_large_image" },

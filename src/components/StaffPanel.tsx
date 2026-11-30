@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TeamLogo } from "@/components/TeamLogo";
 import { Button } from "@/components/ui/button";
+import { CupResultsDialog } from "@/components/tournament/CupResultsDialog";
 import { deleteTournament } from "@/lib/tournament-delete";
 import { useReasonDialog } from "@/components/ReasonDialog";
 import { btnGhost, btnPrimary, field } from "@/components/TournamentEditor";
@@ -22,17 +23,14 @@ import {
 import {
   AUDIT_LABEL,
   auditQuery,
-  bracketPayload,
-  doubleBracketPayload,
   changedFields,
   fromLeagueInput,
-  groupsPayload,
   rosterChanged,
   toLeagueInput,
   tournamentApplicationsQuery,
   usersWithRolesQuery,
 } from "@/lib/league-admin";
-import { doubleSizeOk, finalPlacements, groupPlacements, PLACE_POINTS, stageName } from "@/lib/tournament";
+import { PLACE_POINTS, stageName } from "@/lib/tournament";
 import { FREEDOM_KEY, freedomCalendar, freedomTable, isBo2 } from "@/lib/freedom";
 
 type Props = { t: TournamentDetail; isAdmin: boolean; isStaff: boolean; userId: string };
@@ -73,47 +71,6 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
   };
 
   const vm = toViewModel(t.tournament_participants, t.matches, t.groups);
-  const hasGroupScores = t.matches.some((m) => m.stage === "group" && m.score_a !== null);
-  const hasPlayoffScores = t.matches.some((m) => m.stage === "playoff" && m.score_a !== null);
-  const [groupCount, setGroupCount] = useState(2);
-
-  const generate = async (kind: "groups" | "bracket") => {
-    if (vm.teams.length < 2) return toast.error("Нужно минимум 2 принятые команды");
-    if (kind === "bracket" && t.format === "double_elim" && !doubleSizeOk(vm.teams.length))
-      return toast.error(`Для Double Elimination нужно 4, 8, 16 или 32 команды (сейчас ${vm.teams.length})`);
-    const hasScores = kind === "groups" ? hasGroupScores : hasPlayoffScores;
-    const existing = t.matches.filter((m) => m.stage === (kind === "groups" ? "group" : "playoff")).length;
-    if (existing > 0) {
-      const ok = await ask({
-        title: kind === "groups" ? "Пересоздать группы?" : "Пересоздать сетку?",
-        withReason: false,
-        confirmLabel: "Пересоздать и очистить",
-        description: (
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            <li>Будут удалены {existing} матч(ей) {kind === "groups" ? "группового этапа и сами группы" : "плей-офф"}.</li>
-            {hasScores && <li className="font-semibold text-destructive">Будут стёрты все введённые результаты этого этапа.</li>}
-            <li>Назначенное время матчей тоже будет сброшено.</li>
-          </ul>
-        ),
-      });
-      if (ok === null) return;
-    }
-    const payload =
-      kind === "groups"
-        ? groupsPayload(vm.teams, Math.max(1, Math.min(groupCount, Math.floor(vm.teams.length / 2))))
-        : t.format === "double_elim"
-          ? doubleBracketPayload(vm.teams)
-          : bracketPayload(vm.teams);
-    run.mutate(() =>
-      supabase.rpc("generate_structure", {
-        p_tournament_id: t.id,
-        p_kind: kind,
-        p_payload: payload,
-        p_confirm_reset: existing > 0,
-      }),
-    );
-  };
-
   const s = t.status;
   const isFreedom = t.legacy_id === FREEDOM_KEY;
   return (
@@ -140,7 +97,7 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
                 </button>
               </>
             )}
-            {s === "live" && <button className={btnPrimary} onClick={() => setFinishOpen(true)}>Завершить</button>}
+            {s === "live" && <button className={btnPrimary} onClick={() => setFinishOpen(true)}>{isFreedom ? "Завершить" : "Опубликовать итоги"}</button>}
             {s === "finished" && <button className={btnGhost} onClick={() => setFinishOpen(true)}>Исправить итоги</button>}
             {s !== "cancelled" && s !== "finished" && (
               <button className={btnGhost + " hover:border-destructive hover:text-destructive"} onClick={status("cancelled", "Отменить турнир", true)}>
@@ -174,35 +131,22 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
         </Box>
       )}
 
-      {isAdmin && s !== "finished" && s !== "cancelled" && (
-        <Box title={isFreedom ? "Календарь лиги" : "Группы и сетка"}>
+      {isAdmin && isFreedom && s !== "finished" && s !== "cancelled" && (
+        <Box title="Календарь лиги">
           <p className="text-sm text-muted-foreground">Строится из принятых команд ({vm.teams.length}).</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {isFreedom ? <Button disabled={run.isPending || t.matches.length > 0 || (s !== "registration_closed" && s !== "live") || vm.teams.length < 2} onClick={() => {
-              run.mutate(() => supabase.rpc("generate_freedom_calendar", { p_tournament_id: t.id, p_matches: freedomCalendar(vm.teams.map(team => team.id)) }));
-            }}>Сформировать все туры и расписание</Button> : t.format === "groups_playoff" || t.format === "round_robin" ? (
-              <>
-                <input
-                  type="number"
-                  min={1}
-                  className={field + " w-20"}
-                  value={groupCount}
-                  onChange={(e) => setGroupCount(Math.max(1, Number(e.target.value) || 1))}
-                  aria-label="Количество групп"
-                />
-                <button className={btnGhost} onClick={() => generate("groups")}>Сформировать группы</button>
-              </>
-            ) : null}
-            {t.format !== "round_robin" && <button className={btnGhost} onClick={() => generate("bracket")}>Сформировать сетку</button>}
-          </div>
-          {isFreedom && <p className="text-sm text-muted-foreground">После закрытия регистрации: каждый с каждым, два тура в день в 12:00 и 14:00 (UTC+5), параллельные матчи. Время можно изменить ниже.</p>}
+          <Button disabled={run.isPending || t.matches.length > 0 || (s !== "registration_closed" && s !== "live") || vm.teams.length < 2} onClick={() => {
+            run.mutate(() => supabase.rpc("generate_freedom_calendar", { p_tournament_id: t.id, p_matches: freedomCalendar(vm.teams.map(team => team.id)) }));
+          }}>Сформировать все туры и расписание</Button>
+          <p className="text-sm text-muted-foreground">После закрытия регистрации: каждый с каждым, два тура в день в 12:00 и 14:00 (UTC+5), параллельные матчи. Время можно изменить ниже.</p>
         </Box>
       )}
 
-      {isStaff && t.matches.length > 0 && <StaffMatches t={t} isAdmin={isAdmin} />}
+      {isStaff && isFreedom && t.matches.length > 0 && <StaffMatches t={t} isAdmin={isAdmin} />}
       {isStaff && <StaffApplications tournamentId={t.id} isAdmin={isAdmin} userId={userId} />}
       {isAdmin && <AuditHistory tournamentId={t.id} />}
-      {isAdmin && <FinishDialog t={t} open={finishOpen} onOpenChange={setFinishOpen} />}
+      {isAdmin && (isFreedom
+        ? <FinishDialog t={t} open={finishOpen} onOpenChange={setFinishOpen} />
+        : <CupResultsDialog t={t} open={finishOpen} onOpenChange={setFinishOpen} />)}
     </div>
   );
 }
@@ -446,21 +390,9 @@ function AuditHistory({ tournamentId }: { tournamentId: string }) {
   );
 }
 
-/** Места из сетки/групп → id команд. Только команды, сыгравшие хотя бы один матч. */
+/** Итоговый порядок Freedom League рассчитывается только по таблице Bo2. */
 function computePlacements(t: TournamentDetail): string[] {
-  if (t.legacy_id === FREEDOM_KEY) return freedomTable(t.tournament_participants, t.matches).map(row => row.team_id);
-  const vm = toViewModel(t.tournament_participants, t.matches, t.groups);
-  const byName = (n: string) => vm.teams.find((x) => x.name === n)?.id;
-  const ordered: string[] = [];
-  for (const p of finalPlacements(vm.bracket, vm.teams)) {
-    const id = byName(p.teamName);
-    if (id && !ordered.includes(id)) ordered.push(id);
-  }
-  for (const p of groupPlacements(vm.groups, vm.groupMatches)) {
-    const id = byName(p.teamName);
-    if (id && !ordered.includes(id)) ordered.push(id);
-  }
-  return ordered;
+  return freedomTable(t.tournament_participants, t.matches).map((row) => row.team_id);
 }
 
 function FinishDialog({ t, open, onOpenChange }: { t: TournamentDetail; open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -511,7 +443,7 @@ function FinishDialog({ t, open, onOpenChange }: { t: TournamentDetail; open: bo
           <DialogTitle>{correction ? "Исправить итоги" : "Завершить турнир"}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-muted-foreground">
-          Места рассчитаны по сетке и группам. Проверьте порядок. Очки TDL: 1 — 50, 2 — 25, 3 — 12, 4 — 6. Сетка, группы и расписание сохраняются.
+          Места рассчитаны по таблице лиги. Проверьте порядок. Очки TDL: 1 — 50, 2 — 25, 3 — 12, 4 — 6. Календарь и результаты матчей сохраняются.
         </p>
         <ol className="space-y-1.5">
           {list.map((id, i) => {

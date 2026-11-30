@@ -14,7 +14,7 @@ import { DIVISIONS, divisionOf, mmrLimitText } from "@/lib/divisions";
 const DISCORD_URL = "https://discord.gg/ZJBzeKcjvU";
 const TITLE = "TrueDotaLeague — турниры по Dota 2 в Казахстане";
 const DESC =
-  "Турниры Dota 2 в Казахстане: Amateur Cup, Rising Cup, Challenger Cup и основная TDL Freedom League. Регистрация команд, сетки и результаты.";
+  "Турниры Dota 2 в Казахстане: Amateur Cup, Rising Cup, Challenger Cup и основная TDL Freedom League. Регистрация команд, призёры и результаты.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
