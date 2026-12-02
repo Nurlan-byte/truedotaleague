@@ -23,13 +23,14 @@ export type Database = {
           idempotency_key: string
           regulation_version_id: string | null
           reject_reason: string | null
-          roster_snapshot: Json
+          roster_snapshot: NonNullable<Json>
           status: Database["public"]["Enums"]["application_status"]
           submitted_by: string
           team_id: string
           tournament_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decided_at?: string | null
@@ -38,7 +39,7 @@ export type Database = {
           idempotency_key: string
           regulation_version_id?: string | null
           reject_reason?: string | null
-          roster_snapshot?: Json
+          roster_snapshot?: NonNullable<Json>
           status?: Database["public"]["Enums"]["application_status"]
           submitted_by: string
           team_id: string
@@ -53,7 +54,7 @@ export type Database = {
           idempotency_key?: string
           regulation_version_id?: string | null
           reject_reason?: string | null
-          roster_snapshot?: Json
+          roster_snapshot?: NonNullable<Json>
           status?: Database["public"]["Enums"]["application_status"]
           submitted_by?: string
           team_id?: string
@@ -97,6 +98,7 @@ export type Database = {
           reason: string | null
           tournament_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -132,6 +134,7 @@ export type Database = {
           tournament_id: string | null
           webhook: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -160,6 +163,7 @@ export type Database = {
           updated_at: string
           webhook_key: string | null
         }
+        ComputedFields: never
         Insert: {
           lock_token?: string | null
           locked_until?: string | null
@@ -183,21 +187,22 @@ export type Database = {
       draft_publications: {
         Row: {
           id: number
-          result: Json
+          result: NonNullable<Json>
           updated_at: string
           updated_by: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           id?: number
-          result: Json
+          result: NonNullable<Json>
           updated_at?: string
           updated_by: string
           version?: number
         }
         Update: {
           id?: number
-          result?: Json
+          result?: NonNullable<Json>
           updated_at?: string
           updated_by?: string
           version?: number
@@ -214,6 +219,7 @@ export type Database = {
           tournament_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -266,6 +272,7 @@ export type Database = {
           version: number
           winner_id: string | null
         }
+        ComputedFields: never
         Insert: {
           bracket?: string
           created_at?: string
@@ -374,6 +381,7 @@ export type Database = {
           team_name: string
           tournament_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -420,6 +428,7 @@ export type Database = {
           team_id: string
           tournament_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -473,6 +482,7 @@ export type Database = {
           image_url: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           caption?: string
           created_at?: string
@@ -507,6 +517,7 @@ export type Database = {
           status: string
           submitted_at: string | null
         }
+        ComputedFields: never
         Insert: {
           profile_id: string
           reviewed_at?: string | null
@@ -551,6 +562,7 @@ export type Database = {
           titles: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           bio?: string
@@ -604,6 +616,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           body?: string
@@ -646,6 +659,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -668,6 +682,7 @@ export type Database = {
           team_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           team_id: string
@@ -695,6 +710,7 @@ export type Database = {
           team_id: string
           token: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -725,6 +741,7 @@ export type Database = {
           status: string
           team_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -768,6 +785,7 @@ export type Database = {
           team_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -812,6 +830,7 @@ export type Database = {
           revision: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           revision?: number
           user_id: string
@@ -827,6 +846,7 @@ export type Database = {
           revision: number
           tag: string
         }
+        ComputedFields: never
         Insert: {
           revision?: number
           tag: string
@@ -842,6 +862,7 @@ export type Database = {
           revision: number
           team_id: string
         }
+        ComputedFields: never
         Insert: {
           revision?: number
           team_id: string
@@ -854,6 +875,8 @@ export type Database = {
       }
       teams: {
         Row: {
+          archived_at: string | null
+          archived_owner_id: string | null
           created_at: string
           id: string
           legacy_id: string | null
@@ -864,7 +887,10 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
+          archived_at?: string | null
+          archived_owner_id?: string | null
           created_at?: string
           id?: string
           legacy_id?: string | null
@@ -876,6 +902,8 @@ export type Database = {
           version?: number
         }
         Update: {
+          archived_at?: string | null
+          archived_owner_id?: string | null
           created_at?: string
           id?: string
           legacy_id?: string | null
@@ -897,6 +925,7 @@ export type Database = {
           tournament_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           assigned_by?: string | null
@@ -929,19 +958,20 @@ export type Database = {
           created_at: string
           id: string
           logo_url: string | null
-          roster_snapshot: Json
+          roster_snapshot: NonNullable<Json>
           seed: number | null
           team_id: string
           team_name: string
           team_tag: string
           tournament_id: string
         }
+        ComputedFields: never
         Insert: {
           application_id?: string | null
           created_at?: string
           id?: string
           logo_url?: string | null
-          roster_snapshot?: Json
+          roster_snapshot?: NonNullable<Json>
           seed?: number | null
           team_id: string
           team_name: string
@@ -953,7 +983,7 @@ export type Database = {
           created_at?: string
           id?: string
           logo_url?: string | null
-          roster_snapshot?: Json
+          roster_snapshot?: NonNullable<Json>
           seed?: number | null
           team_id?: string
           team_name?: string
@@ -1011,6 +1041,7 @@ export type Database = {
           version: number
           winner_team_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cancel_reason?: string | null
           closed_reason?: string | null
@@ -1080,6 +1111,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1109,6 +1141,7 @@ export type Database = {
           team_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "team_members_profile_id_fkey"
@@ -1138,6 +1171,7 @@ export type Database = {
         Args: { p_expected_version: number; p_id: string }
         Returns: undefined
       }
+      archive_team_internal: { Args: { p_team_id: string }; Returns: boolean }
       assign_moderator: {
         Args: { p_tournament_id: string; p_user_id: string }
         Returns: {
@@ -1210,7 +1244,7 @@ export type Database = {
           idempotency_key: string
           regulation_version_id: string | null
           reject_reason: string | null
-          roster_snapshot: Json
+          roster_snapshot: NonNullable<Json>
           status: Database["public"]["Enums"]["application_status"]
           submitted_by: string
           team_id: string
@@ -1283,8 +1317,14 @@ export type Database = {
         }
         Returns: number
       }
-      get_my_discord_identity: { Args: never; Returns: Json }
-      get_my_profile_verification: { Args: never; Returns: Json }
+      get_my_discord_identity: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_my_profile_verification: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_team_invite_link: {
         Args: { p_regenerate?: boolean; p_team_id: string }
         Returns: string
@@ -1320,8 +1360,8 @@ export type Database = {
         Returns: boolean
       }
       join_team_by_link: { Args: { p_token: string }; Returns: string }
-      list_profile_reviews: { Args: never; Returns: Json }
-      list_team_invites: { Args: never; Returns: Json }
+      list_profile_reviews: { Args: Record<PropertyKey, never>; Returns: Json }
+      list_team_invites: { Args: Record<PropertyKey, never>; Returns: Json }
       lock_team_user: { Args: { p_user: string }; Returns: undefined }
       lock_team_write: { Args: { p_team: string }; Returns: undefined }
       manage_team: {
@@ -1343,7 +1383,7 @@ export type Database = {
         Args: { p_expected_version: number; p_result: Json }
         Returns: {
           id: number
-          result: Json
+          result: NonNullable<Json>
           updated_at: string
           updated_by: string
           version: number
@@ -1386,7 +1426,7 @@ export type Database = {
           idempotency_key: string
           regulation_version_id: string | null
           reject_reason: string | null
-          roster_snapshot: Json
+          roster_snapshot: NonNullable<Json>
           status: Database["public"]["Enums"]["application_status"]
           submitted_by: string
           team_id: string
@@ -1519,7 +1559,7 @@ export type Database = {
           idempotency_key: string
           regulation_version_id: string | null
           reject_reason: string | null
-          roster_snapshot: Json
+          roster_snapshot: NonNullable<Json>
           status: Database["public"]["Enums"]["application_status"]
           submitted_by: string
           team_id: string
@@ -1533,8 +1573,8 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      team_actor: { Args: never; Returns: string }
-      team_system_version: { Args: never; Returns: number }
+      team_actor: { Args: Record<PropertyKey, never>; Returns: string }
+      team_system_version: { Args: Record<PropertyKey, never>; Returns: number }
       tournament_is_public: {
         Args: { _tournament_id: string }
         Returns: boolean
@@ -1600,7 +1640,7 @@ export type Database = {
           idempotency_key: string
           regulation_version_id: string | null
           reject_reason: string | null
-          roster_snapshot: Json
+          roster_snapshot: NonNullable<Json>
           status: Database["public"]["Enums"]["application_status"]
           submitted_by: string
           team_id: string

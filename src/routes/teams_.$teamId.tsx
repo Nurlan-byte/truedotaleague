@@ -44,6 +44,7 @@ type TeamRow = {
   tag: string;
   logo_url: string | null;
   created_at: string;
+  archived_at: string | null;
   team_members: Member[];
 };
 
@@ -63,7 +64,7 @@ const teamQuery = (teamId: string) => ({
   queryFn: async () => {
     const { data: team, error } = await supabase
       .from("teams")
-      .select("id, name, tag, logo_url, created_at, team_members(id, nickname, role, mmr, position, profile_id)")
+      .select("id, name, tag, logo_url, created_at, archived_at, team_members(id, nickname, role, mmr, position, profile_id)")
       .eq("id", teamId)
       .maybeSingle();
     if (error) throw error;
@@ -196,6 +197,11 @@ function TeamPage() {
               <p className="mt-1 text-xs text-muted-foreground">
                 {team.tag && <span className="mr-2 font-semibold uppercase text-primary">[{team.tag}]</span>}
                 В лиге с {new Date(team.created_at).toLocaleDateString("ru-RU")}
+                {team.archived_at && (
+                  <span className="ml-2 rounded-full bg-muted px-2 py-0.5 font-semibold text-muted-foreground">
+                    Архив · расформирована {new Date(team.archived_at).toLocaleDateString("ru-RU")}
+                  </span>
+                )}
               </p>
             </div>
           </div>

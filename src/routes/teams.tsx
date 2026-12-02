@@ -33,7 +33,7 @@ function TeamsPage() {
   const { isAdmin } = useAdmin();
   const qc = useQueryClient();
   const removeTeam = async (id: string, name: string) => {
-    if (!window.confirm(`Удалить команду «${name}»? Состав, приглашения и заявки команды тоже удалятся. Это нельзя отменить.`)) return;
+    if (!window.confirm(`Удалить команду «${name}»? Если команда участвовала в турнирах, она останется в архиве с результатами, а состав и приглашения очистятся.`)) return;
     const { error } = await supabase.rpc("admin_delete_team", { p_team_id: id });
     if (error) return toast.error("Не удалось удалить команду");
     removeDiscordPosts({ data: { teamId: id } }).catch(() => {});

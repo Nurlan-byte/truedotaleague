@@ -1,0 +1,1 @@
+GRANT SELECT (archived_at) ON public.teams TO anon, authenticated;

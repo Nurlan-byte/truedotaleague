@@ -93,6 +93,7 @@ export const allTeamsQuery = () =>
       const { data, error } = await supabase
         .from("teams")
         .select("*, team_members(id, nickname, role, mmr, position, profile_id)")
+        .is("archived_at", null)
         .order("name");
       if (error) throw error;
       return data ?? [];
@@ -156,7 +157,7 @@ export const platformStatsQuery = () =>
     queryFn: async () => {
       const [t, teams, players, matches] = await Promise.all([
         supabase.from("tournaments").select("id", { count: "exact", head: true }).eq("status", "finished"),
-        supabase.from("teams").select("id", { count: "exact", head: true }),
+        supabase.from("teams").select("id", { count: "exact", head: true }).is("archived_at", null),
         supabase.from("profiles").select("id", { count: "exact", head: true }),
         supabase
           .from("matches")

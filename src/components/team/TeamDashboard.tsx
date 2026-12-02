@@ -191,7 +191,7 @@ export function TeamDashboard({
                     <DropdownMenuItem
                       className="text-destructive"
                       onSelect={() => {
-                        if (!confirm(`Удалить команду «${team.name}»? Это необратимо.`)) return;
+                        if (!confirm(`Удалить команду «${team.name}»? Если команда играла в турнирах, она останется в архиве с результатами, а состав распустится.`)) return;
                         run(async () => {
                           await rpc("manage_team", { p_team_id: team.id, p_action: "delete" });
                           removeDiscordPosts({ data: { teamId: team.id } }).catch(() => {});

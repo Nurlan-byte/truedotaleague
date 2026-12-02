@@ -162,6 +162,27 @@
       "when": 1795683593558,
       "tag": "0022_discord_tournament_roster_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796223208855,
+      "tag": "0023_archive_teams_on_delete",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796223233012,
+      "tag": "0024_grant_teams_archived_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796223250444,
+      "tag": "0025_grant_teams_archived_owner",
+      "breakpoints": true
     }
   ]
 }

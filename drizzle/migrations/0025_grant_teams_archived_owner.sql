@@ -1,0 +1,1 @@
+GRANT SELECT (archived_owner_id) ON public.teams TO anon, authenticated;
