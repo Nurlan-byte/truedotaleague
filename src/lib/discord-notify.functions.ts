@@ -40,9 +40,24 @@ export const notifyDiscord = createServerFn({ method: "POST" })
     const { syncGuildProfiles } = await import("@/lib/discord.server");
     await syncGuildProfiles((members ?? []).map((m) => m.profile_id).filter((id): id is string => !!id));
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { syncTournamentRoles } = await import("@/lib/discord-roles.server");
+    const roles = await syncTournamentRoles(supabaseAdmin, application.tournament_id);
     const { syncTournamentRoster } = await import("@/lib/discord-roster.server");
     await syncTournamentRoster(supabaseAdmin, application.tournament_id);
-    return { ok: true };
+    return { ok: true, roles };
+  });
+
+// Ручная сверка ролей турнира: для уже принятых команд и после изменения состава.
+export const syncDiscordRoles = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ tournamentId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: staff, error } = await context.supabase.rpc("is_staff_for", { _tournament_id: data.tournamentId, _uid: context.userId });
+    if (error) throw error;
+    if (!staff) throw new Error("forbidden");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { syncTournamentRoles } = await import("@/lib/discord-roles.server");
+    return syncTournamentRoles(supabaseAdmin, data.tournamentId);
   });
 
 const removeInput = z.object({ teamId: z.string().uuid().optional(), applicationId: z.string().uuid().optional(), tournamentId: z.string().uuid().optional() });
@@ -61,6 +76,8 @@ export const removeDiscordPosts = createServerFn({ method: "POST" })
       if (readError) throw readError;
       if (tournament) return { removed: 0, failed: false };
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { syncTournamentRoles } = await import("@/lib/discord-roles.server");
+      await syncTournamentRoles(supabaseAdmin, data.tournamentId);
       const { syncTournamentRoster } = await import("@/lib/discord-roster.server");
       await syncTournamentRoster(supabaseAdmin, data.tournamentId);
       const { data: posts, error: postsError } = await supabaseAdmin.from("discord_posts").select("id, message_id").eq("tournament_id", data.tournamentId);
@@ -87,6 +104,9 @@ export const removeDiscordPosts = createServerFn({ method: "POST" })
       return { removed, failed: removed !== posts.length };
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Заявка снята или команда удалена — роль турнира остаётся только у принятых составов.
+    const { syncAllTournamentRoles } = await import("@/lib/discord-roles.server");
+    await syncAllTournamentRoles(supabaseAdmin);
     let teamId = data.teamId;
     if (!teamId && data.applicationId) {
       const { data: app } = await supabaseAdmin.from("applications").select("team_id").eq("id", data.applicationId).maybeSingle();

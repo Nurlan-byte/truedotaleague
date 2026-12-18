@@ -153,6 +153,28 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_role_grants: {
+        Row: {
+          created_at: string
+          discord_id: string
+          role_id: string
+          tournament_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          discord_id: string
+          role_id: string
+          tournament_id: string
+        }
+        Update: {
+          created_at?: string
+          discord_id?: string
+          role_id?: string
+          tournament_id?: string
+        }
+        Relationships: []
+      }
       discord_roster_messages: {
         Row: {
           lock_token: string | null
@@ -181,6 +203,31 @@ export type Database = {
           tournament_id?: string
           updated_at?: string
           webhook_key?: string | null
+        }
+        Relationships: []
+      }
+      discord_tournament_roles: {
+        Row: {
+          created_by_bot: boolean
+          role_id: string
+          role_name: string
+          tournament_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_by_bot?: boolean
+          role_id: string
+          role_name: string
+          tournament_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_by_bot?: boolean
+          role_id?: string
+          role_name?: string
+          tournament_id?: string
+          updated_at?: string
         }
         Relationships: []
       }

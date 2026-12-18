@@ -1,4 +1,5 @@
-import { notifyDiscord, removeDiscordPosts } from "@/lib/discord-notify.functions";
+import { notifyDiscord, removeDiscordPosts, syncDiscordRoles } from "@/lib/discord-notify.functions";
+import { roleSyncMessage, type RoleSyncResult } from "@/lib/discord-roles";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
@@ -102,6 +103,20 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
             {s !== "cancelled" && s !== "finished" && (
               <button className={btnGhost + " hover:border-destructive hover:text-destructive"} onClick={status("cancelled", "Отменить турнир", true)}>
                 Отменить
+              </button>
+            )}
+            {s !== "cancelled" && s !== "finished" && (
+              <button
+                className={btnGhost}
+                onClick={async () => {
+                  try {
+                    showRoleSync(await syncDiscordRoles({ data: { tournamentId: t.id } }), false);
+                  } catch {
+                    toast.error("Не удалось обновить роли Discord");
+                  }
+                }}
+              >
+                Обновить роли Discord
               </button>
             )}
               <Button
@@ -258,6 +273,13 @@ function StaffMatches({ t, isAdmin }: { t: TournamentDetail; isAdmin: boolean })
   );
 }
 
+/** quiet: после принятия заявки показываем только то, что требует внимания. */
+export function showRoleSync(result: RoleSyncResult, quiet: boolean) {
+  const message = roleSyncMessage(result);
+  if (!message || (quiet && message.level === "success")) return;
+  toast[message.level](message.text);
+}
+
 type Snap = { name?: string; tag?: string; logo_url?: string | null; members?: { nickname: string; role?: string; mmr?: number | null }[] };
 
 function StaffApplications({ tournamentId, isAdmin, userId }: { tournamentId: string; isAdmin: boolean; userId: string }) {
@@ -272,7 +294,7 @@ function StaffApplications({ tournamentId, isAdmin, userId }: { tournamentId: st
     }
     const { error } = await supabase.rpc("decide_application", { p_id: id, p_accept: accept, p_reason: reason || undefined });
     if (error) return toast.error(rpcErrorText(error));
-    if (accept) notifyDiscord({ data: { kind: "application_accepted", applicationId: id } }).catch(() => {});
+    if (accept) notifyDiscord({ data: { kind: "application_accepted", applicationId: id } }).then((r) => { if (r.roles) showRoleSync(r.roles, true); }).catch(() => {});
     if (!accept) removeDiscordPosts({ data: { applicationId: id } }).catch(() => {});
     toast.success(accept ? "Заявка принята" : "Заявка отклонена");
     qc.invalidateQueries({ queryKey: ["league"] });
