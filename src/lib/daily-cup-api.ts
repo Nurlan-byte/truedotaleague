@@ -77,6 +77,7 @@ export const dailyApi = {
   })),
   importPlayers: (rows: Omit<PlayerInput, "id">[]) => run(supabase.rpc("daily_import_players", { p_players: rows })),
   setActive: (id: string, active: boolean) => run(supabase.rpc("daily_set_player_active", { p_id: id, p_active: active })),
+  setPaid: (id: string, paid: boolean) => run(supabase.rpc("daily_set_player_paid", { p_id: id, p_paid: paid })),
   deletePlayer: (id: string) => run(supabase.rpc("daily_delete_player", { p_id: id })),
   createDraft: (title: string) => run(supabase.rpc("daily_create_draft", { p_title: title })),
   updateDraft: (id: string, s: { title: string; pick_order: string; team_size: number; pick_seconds: number; first_team: string }) =>

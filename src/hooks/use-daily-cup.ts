@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { dailyClockQuery } from "@/lib/daily-cup-api";
 import { dailyError } from "@/lib/daily-cup";
+import { syncDailyRosterToDiscord } from "@/lib/daily-roster.functions";
 
 /** Admins and moderators run the draft; the database enforces the same rule on every action. */
 export function useDailyStaff() {
@@ -57,6 +59,32 @@ export function useDailyAction<T>(action: (input: T) => Promise<unknown>, succes
   return useMutation({
     mutationFn: action,
     onSuccess: () => { if (success) toast.success(success); },
+    onError: (error) => toast.error(dailyError(error)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["daily"] }),
+  });
+}
+
+/** Rebuilds the Daily Cup player list message in Discord from the current list. */
+export function useDailyRosterSync(success?: string) {
+  const sync = useServerFn(syncDailyRosterToDiscord);
+  return useMutation({
+    mutationFn: async () => {
+      const result = await sync();
+      if (!result.ok) throw new Error(result.error);
+      return result;
+    },
+    onSuccess: () => { if (success) toast.success(success); },
+    onError: (error) => toast.error(`Список в Discord не обновился: ${error instanceof Error ? error.message : "попробуйте ещё раз."}`),
+  });
+}
+
+/** A change to the player list: saved through the database, then mirrored to the Discord list. */
+export function useDailyPlayerAction<T>(action: (input: T) => Promise<unknown>, success?: string) {
+  const queryClient = useQueryClient();
+  const roster = useDailyRosterSync();
+  return useMutation({
+    mutationFn: action,
+    onSuccess: () => { if (success) toast.success(success); roster.mutate(); },
     onError: (error) => toast.error(dailyError(error)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["daily"] }),
   });

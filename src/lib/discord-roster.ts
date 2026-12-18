@@ -1,7 +1,7 @@
 export type RosterTeam = { id: string; name: string; roleId?: string | null; players: { name: string; rating: number | null; captain: boolean; position: number }[] };
 
 /** Пользовательские названия не должны менять Markdown-разметку всего сообщения. */
-function discordText(value: string) {
+export function discordText(value: string) {
   return value.replace(/\s+/g, " ").trim().replace(/([\\`*_{}\[\]()#+\-.!|<>~])/g, "\\$1");
 }
 

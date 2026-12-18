@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useDailyAction } from "@/hooks/use-daily-cup";
+import { useDailyPlayerAction } from "@/hooks/use-daily-cup";
 import { dailyApi, type PlayerInput } from "@/lib/daily-cup-api";
 import { POSITIONS, parsePlayerList, searchDraftMembers, type DailyPlayer, type DailyPrivate, type DraftMember } from "@/lib/daily-cup";
 import { getDraftDiscordMembers } from "@/lib/draft-discord.functions";
@@ -23,7 +23,7 @@ export function PlayerFormDialog({ open, onOpenChange, player, secret }: { open:
   const [error, setError] = useState<string | null>(null);
   const [key, setKey] = useState(player?.id ?? "new");
   if (open && key !== (player?.id ?? "new")) { setKey(player?.id ?? "new"); setForm(initial); setError(null); }
-  const save = useDailyAction((input: PlayerInput) => dailyApi.savePlayer(input));
+  const save = useDailyPlayerAction((input: PlayerInput) => dailyApi.savePlayer(input));
   const set = (field: keyof typeof blank) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const submit = (keepOpen: boolean) => {
@@ -80,7 +80,7 @@ export function BulkImportDialog({ open, onOpenChange, existing }: { open: boole
   const taken = useMemo(() => new Set(existing.map((p) => p.nickname.toLocaleLowerCase())), [existing]);
   const fresh = parsed.rows.filter((r) => !taken.has(r.nickname.toLocaleLowerCase()));
   const skipped = parsed.rows.length - fresh.length;
-  const load = useDailyAction((rows: typeof fresh) => dailyApi.importPlayers(rows));
+  const load = useDailyPlayerAction((rows: typeof fresh) => dailyApi.importPlayers(rows));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
@@ -138,7 +138,7 @@ export function DiscordImportDialog({ open, onOpenChange, existing, secrets, onM
   const taken = useMemo(() => new Set([...secrets.map((s) => s.discord_username.toLocaleLowerCase()).filter(Boolean), ...existing.map((p) => p.nickname.toLocaleLowerCase())]), [secrets, existing]);
   const isTaken = (m: DraftMember) => taken.has(m.nick.toLocaleLowerCase()) || taken.has(m.name.toLocaleLowerCase());
   const shown = searchDraftMembers(members, q);
-  const add = useDailyAction((list: DraftMember[]) => dailyApi.importPlayers(list.map((m) => ({ nickname: m.name.slice(0, 40), discord: m.nick.slice(0, 40), mmr: m.rating ?? 0, dotabuff: "", pos: null, notes: "" }))));
+  const add = useDailyPlayerAction((list: DraftMember[]) => dailyApi.importPlayers(list.map((m) => ({ nickname: m.name.slice(0, 40), discord: m.nick.slice(0, 40), mmr: m.rating ?? 0, dotabuff: "", pos: null, notes: "" }))));
   const addList = (list: DraftMember[]) => {
     const fresh = list.filter((m) => !isTaken(m)).slice(0, 300);
     if (fresh.length) add.mutate(fresh, { onSuccess: () => toast.success(`Добавлено из Discord: ${fresh.length}`) });

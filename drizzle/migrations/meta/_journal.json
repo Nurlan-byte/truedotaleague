@@ -260,6 +260,13 @@
       "when": 1797602341527,
       "tag": "0036_daily_cup_public_read_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797603208196,
+      "tag": "0037_daily_cup_fee_and_discord_list",
+      "breakpoints": true
     }
   ]
 }

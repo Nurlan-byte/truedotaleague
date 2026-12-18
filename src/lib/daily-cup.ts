@@ -3,7 +3,7 @@ export type DraftStatus = "setup" | "live" | "paused" | "completed";
 export type PickOrder = "snake" | "alternate";
 
 export type DailyPlayer = { id: string; nickname: string; mmr: number; dotabuff_url: string; pos: number | null; active: boolean; created_at: string };
-export type DailyPrivate = { id: string; discord_username: string; notes: string };
+export type DailyPrivate = { id: string; discord_username: string; notes: string; paid: boolean };
 export type DailyDraft = {
   id: string; title: string; status: DraftStatus; pick_order: PickOrder; team_size: number; pick_seconds: number; first_team: Team;
   captain_a_player: string | null; captain_b_player: string | null; turn_override: Team | null; turn_started_at: string | null;

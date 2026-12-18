@@ -270,6 +270,7 @@ export type Database = {
           mmr: number
           nickname: string
           notes: string
+          paid: boolean
           pos: number | null
           updated_at: string
         }
@@ -283,6 +284,7 @@ export type Database = {
           mmr?: number
           nickname: string
           notes?: string
+          paid?: boolean
           pos?: number | null
           updated_at?: string
         }
@@ -295,7 +297,33 @@ export type Database = {
           mmr?: number
           nickname?: string
           notes?: string
+          paid?: boolean
           pos?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      daily_roster_post: {
+        Row: {
+          id: boolean
+          lock_token: string | null
+          locked_until: string | null
+          message_ids: string[]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          lock_token?: string | null
+          locked_until?: string | null
+          message_ids?: string[]
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          lock_token?: string | null
+          locked_until?: string | null
+          message_ids?: string[]
           updated_at?: string
         }
         Relationships: []
@@ -1559,6 +1587,7 @@ export type Database = {
           discord_username: string
           id: string
           notes: string
+          paid: boolean
         }[]
       }
       daily_public_drafts: {
@@ -1641,6 +1670,10 @@ export type Database = {
       }
       daily_set_player_active: {
         Args: { p_active: boolean; p_id: string }
+        Returns: undefined
+      }
+      daily_set_player_paid: {
+        Args: { p_id: string; p_paid: boolean }
         Returns: undefined
       }
       daily_start_draft: { Args: { p_draft: string }; Returns: undefined }

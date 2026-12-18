@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, FileUp, Pencil, Trash2, UserPlus, Users } from "lucide-react";
+import { ExternalLink, FileUp, Pencil, Send, Trash2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { LoadingPanel } from "@/components/league";
 import { Button } from "@/components/ui/button";
 import { BulkImportDialog, DiscordImportDialog, PlayerFormDialog } from "@/components/daily/PlayerDialogs";
 import { PoolFilters } from "@/components/daily/shared";
-import { useDailyAction, useDailyStaff } from "@/hooks/use-daily-cup";
+import { useDailyPlayerAction, useDailyRosterSync, useDailyStaff } from "@/hooks/use-daily-cup";
 import { dailyApi, dailyDraftsQuery, dailyEntriesQuery, dailyPlayersQuery, dailyPrivateQuery } from "@/lib/daily-cup-api";
 import { PLAYER_STATUS_LABEL, filterPool, playerStatus, positionLabel, type DailyPlayer, type PlayerStatus, type PoolFilter } from "@/lib/daily-cup";
 import { cn } from "@/lib/utils";
@@ -43,14 +43,17 @@ function PlayersPage() {
   const [form, setForm] = useState<{ open: boolean; player: DailyPlayer | null }>({ open: false, player: null });
   const [bulk, setBulk] = useState(false);
   const [discord, setDiscord] = useState(false);
-  const setActive = useDailyAction(({ id, active }: { id: string; active: boolean }) => dailyApi.setActive(id, active));
-  const remove = useDailyAction((id: string) => dailyApi.deletePlayer(id), "Игрок удалён");
+  const setPaid = useDailyPlayerAction(({ id, paid }: { id: string; paid: boolean }) => dailyApi.setPaid(id, paid));
+  const roster = useDailyRosterSync("Список в Discord обновлён");
+  const setActive = useDailyPlayerAction(({ id, active }: { id: string; active: boolean }) => dailyApi.setActive(id, active));
+  const remove = useDailyPlayerAction((id: string) => dailyApi.deletePlayer(id), "Игрок удалён");
   const onFilter = (patch: PoolFilter) => void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
 
   if (players.isLoading) return <LoadingPanel text="Загружаем игроков…" />;
   if (players.error) return <div className="panel p-5" role="alert">Не удалось загрузить игроков. <Button variant="outline" size="sm" className="ml-2" onClick={() => void players.refetch()}>Повторить</Button></div>;
   const all = players.data ?? [];
   const secretById = new Map((secrets.data ?? []).map((s) => [s.id, s]));
+  const paidCount = all.filter((p) => secretById.get(p.id)?.paid).length;
   const shown = filterPool(all, search, (p) => secretById.get(p.id)?.discord_username ?? "");
 
   return (
@@ -62,12 +65,14 @@ function PlayersPage() {
             <Button onClick={() => setDiscord(true)}><UserPlus /> Добавить игрока</Button>
             <Button variant="outline" onClick={() => setForm({ open: true, player: null })}><Pencil /> Вручную</Button>
             <Button variant="outline" onClick={() => setBulk(true)}><FileUp /> Списком или CSV</Button>
+            <Button variant="outline" disabled={roster.isPending} onClick={() => roster.mutate()}><Send /> {roster.isPending ? "Обновляем…" : "Обновить список в Discord"}</Button>
           </div>
         )}
       </div>
+      {isStaff && <p className="text-sm text-muted-foreground">Взнос оплатили: {paidCount} из {all.length}. Список игроков в Discord обновляется сам после каждого изменения.</p>}
       <PoolFilters filter={search} onChange={onFilter} withMin label="Поиск игрока" />
       <div className="panel overflow-hidden">
-        <div className="hidden grid-cols-[minmax(0,2fr)_6rem_10rem_9rem_minmax(0,auto)] gap-3 border-b border-border px-4 py-2 sm:grid">
+        <div className="hidden grid-cols-[minmax(0,2fr)_6rem_10rem_9rem_minmax(0,20rem)] gap-3 border-b border-border px-4 py-2 sm:grid">
           <span className="label-xs">Игрок</span><span className="label-xs">MMR</span><span className="label-xs">Позиция</span><span className="label-xs">Статус</span><span className="label-xs">{isStaff ? "Действия" : ""}</span>
         </div>
         <ul>
@@ -75,7 +80,7 @@ function PlayersPage() {
             const status = playerStatus(p, current, entries.data ?? []);
             const secret = secretById.get(p.id);
             return (
-              <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,2fr)_6rem_10rem_9rem_minmax(0,auto)]">
+              <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,2fr)_6rem_10rem_9rem_minmax(0,20rem)]">
                 <div className="min-w-0">
                   <p className="truncate font-bold">{p.nickname}
                     {p.dotabuff_url && <a href={p.dotabuff_url} target="_blank" rel="noreferrer noopener" aria-label={`Dotabuff ${p.nickname}`} className="ml-2 inline-flex align-middle text-primary"><ExternalLink className="size-3.5" /></a>}
@@ -87,6 +92,10 @@ function PlayersPage() {
                 <p className="text-right sm:text-left"><span className={cn("inline-block rounded-full px-2.5 py-1 text-xs font-bold", badge[status])}>{PLAYER_STATUS_LABEL[status]}</span></p>
                 {isStaff && (
                   <div className="col-span-2 flex flex-wrap gap-1 sm:col-span-1 sm:justify-end">
+                    <Button size="sm" variant={secret?.paid ? "default" : "outline"} aria-pressed={!!secret?.paid} disabled={setPaid.isPending || !secret}
+                      onClick={() => setPaid.mutate({ id: p.id, paid: !secret?.paid }, { onSuccess: () => toast.success(secret?.paid ? `${p.nickname}: взнос не оплачен` : `${p.nickname}: взнос оплачен`) })}>
+                      {secret?.paid ? "Взнос оплачен" : "Взнос не оплачен"}
+                    </Button>
                     <Button size="sm" variant="outline" disabled={setActive.isPending || status === "in_team" || (status === "captain" && current?.status !== "setup")}
                       onClick={() => setActive.mutate({ id: p.id, active: !p.active }, { onSuccess: () => toast.success(p.active ? `${p.nickname} исключён из драфта` : `${p.nickname} возвращён в пул`) })}>
                       {p.active ? "Исключить" : "Вернуть в пул"}
