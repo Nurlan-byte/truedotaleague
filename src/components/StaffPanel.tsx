@@ -1,5 +1,5 @@
 import { notifyDiscord, removeDiscordPosts, syncDiscordRoles } from "@/lib/discord-notify.functions";
-import { roleSyncMessage, type RoleSyncResult } from "@/lib/discord-roles";
+import { mergeRoleSync, roleSyncMessage, roleSyncPending, type RoleSyncResult } from "@/lib/discord-roles";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -55,7 +55,15 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
   const refresh = () => qc.invalidateQueries({ queryKey: ["league"] });
   const syncRoles = useServerFn(syncDiscordRoles);
   const roleSync = useMutation({
-    mutationFn: () => syncRoles({ data: { tournamentId: t.id } }),
+    // Сервер работает короткими запросами; продолжаем, пока Discord не выдаст все роли.
+    mutationFn: async () => {
+      let total: RoleSyncResult | null = null;
+      for (let round = 0; round < 12; round++) {
+        total = mergeRoleSync(total, await syncRoles({ data: { tournamentId: t.id } }));
+        if (!roleSyncPending(total)) break;
+      }
+      return total as RoleSyncResult;
+    },
     retry: false,
     onSuccess: (result) => showRoleSync(result, false),
     onError: () => toast.error("Не удалось обновить роли Discord. Проверьте соединение и попробуйте снова."),
@@ -154,7 +162,7 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
             {roleSync.isPending ? (
               <p className="text-muted-foreground">Обновляем роли игроков принятых команд. Дождитесь результата — Discord может отвечать не сразу.</p>
             ) : roleSync.isError ? (
-              <p className="text-destructive">Не удалось получить результат обновления. Проверьте соединение и нажмите «Обновить роли Discord» ещё раз.</p>
+              <p className="text-destructive">Не удалось получить результат обновления. Уже выданные роли сохранены — нажмите «Обновить роли Discord» ещё раз, чтобы продолжить.</p>
             ) : roleSync.isSuccess ? (
               <p className={roleMessage?.level === "warning" ? "text-destructive" : "text-foreground"}>
                 {roleMessage?.text ?? "Обновление завершено: нет принятых игроков, которым нужно выдать роль."}

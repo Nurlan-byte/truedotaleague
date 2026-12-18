@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { DISCORD_GUILD_ID } from "./discord.server";
-import { DiscordRoleError, diffGrants, setMemberRole, type RoleSyncResult, type DiscordCtx } from "./discord-roles";
+import { DiscordRoleError, diffGrants, pastDeadline, setMemberRole, type RoleSyncResult, type DiscordCtx } from "./discord-roles";
 import { ensureTeamRole, teamRoleMembers, teamRoleName } from "./discord-team-roles";
 
 type Client = SupabaseClient<Database>;
 
 /** Вызывающий проверяет права; состав и допуск берём только из базы, не из запроса. */
-export async function syncTeamRoles(sb: Client, teamId: string): Promise<RoleSyncResult> {
+export async function syncTeamRoles(sb: Client, teamId: string, deadline?: number): Promise<RoleSyncResult> {
   const result: RoleSyncResult = { ok: true, roleName: null, added: 0, removed: 0, notOnServer: 0 };
   const lease = crypto.randomUUID();
   let claimed = false;
@@ -41,7 +41,7 @@ export async function syncTeamRoles(sb: Client, teamId: string): Promise<RoleSyn
     const desired = teamRoleMembers(!!accepted?.length, !team || !!team.archived_at, discordIds);
     const token = process.env["DISCORD_BOT_TOKEN"];
     if (!token) return { ...result, ok: false, error: "not_configured" };
-    const ctx: DiscordCtx = { token, guildId: DISCORD_GUILD_ID };
+    const ctx: DiscordCtx = { token, guildId: DISCORD_GUILD_ID, ...(deadline === undefined ? {} : { deadline }) };
     let roleId = saved.role_id;
     if (desired.length && team) {
       const name = teamRoleName(team.name, team.tag);
@@ -72,7 +72,7 @@ export async function syncTeamRoles(sb: Client, teamId: string): Promise<RoleSyn
     // Пустую роль оставляем для повторной регистрации; роли кубков не трогаем.
     return result;
   } catch (error) {
-    console.error("Discord team role sync failed", error instanceof DiscordRoleError ? error.code : "database_or_network");
+    if (!(error instanceof DiscordRoleError && error.code === "in_progress")) console.error("Discord team role sync failed", error instanceof DiscordRoleError ? error.code : "database_or_network");
     return { ...result, ok: false, error: error instanceof DiscordRoleError ? error.code : "discord_unavailable" };
   } finally {
     if (claimed) {
@@ -82,11 +82,18 @@ export async function syncTeamRoles(sb: Client, teamId: string): Promise<RoleSyn
   }
 }
 
-export async function syncTournamentTeamRoles(sb: Client, tournamentId: string): Promise<RoleSyncResult[]> {
+export async function syncTournamentTeamRoles(sb: Client, tournamentId: string, deadline?: number): Promise<RoleSyncResult[]> {
   const { data: apps, error } = await sb.from("applications").select("team_id").eq("tournament_id", tournamentId);
   if (error) return [{ ok: false, roleName: null, added: 0, removed: 0, notOnServer: 0, error: "discord_unavailable" }];
   const results: RoleSyncResult[] = [];
-  for (const id of new Set((apps ?? []).map((a) => a.team_id))) results.push(await syncTeamRoles(sb, id));
+  for (const id of new Set((apps ?? []).map((a) => a.team_id))) {
+    // Время запроса вышло — остальные команды обработает следующий вызов.
+    if (pastDeadline({ ...(deadline === undefined ? {} : { deadline }) })) {
+      results.push({ ok: false, roleName: null, added: 0, removed: 0, notOnServer: 0, error: "in_progress" });
+      break;
+    }
+    results.push(await syncTeamRoles(sb, id, deadline));
+  }
   return results;
 }
 

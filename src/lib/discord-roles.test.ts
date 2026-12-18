@@ -48,3 +48,43 @@ describe("tournament role in Discord", () => {
     ]);
   });
 });
+
+describe("slow Discord: role sync continues over several short requests", () => {
+  const base = { ok: true, roleName: "Challenger Cup", added: 0, removed: 0, notOnServer: 0 };
+
+  it("stops before the deadline instead of holding the request", async () => {
+    const request = vi.fn();
+    await expect(setMemberRole({ token: "t", guildId: "g", request, deadline: Date.now() - 1 }, "1", "2", true))
+      .rejects.toMatchObject({ code: "in_progress" });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("does not sleep past the deadline on a Discord rate limit", async () => {
+    const request = vi.fn(async () => new Response(JSON.stringify({ retry_after: 4 }), { status: 429 }));
+    await expect(setMemberRole({ token: "t", guildId: "g", request, deadline: Date.now() + 1000 }, "1", "2", true))
+      .rejects.toMatchObject({ code: "in_progress" });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("is pending while the cup role or any team role is unfinished", async () => {
+    const { roleSyncPending } = await import("./discord-roles");
+    expect(roleSyncPending({ ...base, ok: false, error: "in_progress" })).toBe(true);
+    expect(roleSyncPending({ ...base, teamRoles: [{ ...base, ok: false, roleName: null, error: "in_progress" }] })).toBe(true);
+    expect(roleSyncPending({ ...base, teamRoles: [{ ...base, roleName: "[A] A" }] })).toBe(false);
+  });
+
+  it("adds up what earlier requests issued", async () => {
+    const { mergeRoleSync } = await import("./discord-roles");
+    const first = { ...base, ok: false, added: 6, error: "in_progress" as const, teamRoles: [] };
+    const second = { ...base, added: 4, teamRoles: [{ ...base, roleName: "[A] A", added: 5 }, { ...base, ok: false, roleName: "[B] B", added: 2, error: "in_progress" as const }] };
+    const third = { ...base, teamRoles: [{ ...base, roleName: "[A] A" }, { ...base, roleName: "[B] B", added: 3 }] };
+    const total = mergeRoleSync(mergeRoleSync(mergeRoleSync(null, first), second), third);
+    expect(total).toMatchObject({ ok: true, added: 10 });
+    expect(total.error).toBeUndefined();
+    expect(total.teamRoles?.map((r) => [r.roleName, r.added])).toEqual([["[A] A", 5], ["[B] B", 5]]);
+  });
+
+  it("asks to continue when the result is still unfinished", () => {
+    expect(roleSyncMessage({ ...base, ok: false, error: "in_progress" })?.text).toContain("ещё раз");
+  });
+});

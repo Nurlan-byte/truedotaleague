@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { divisionOf } from "@/lib/divisions";
+import { roleSyncPending } from "@/lib/discord-roles";
+
+const ROLE_SYNC_BUDGET_MS = 8000;
 
 // У каждого дивизиона свой Discord-канал; без отдельного вебхука — канал Amateur.
 function webhookFor(title: string | null | undefined): string | undefined {
@@ -59,9 +62,12 @@ export const syncDiscordRoles = createServerFn({ method: "POST" })
     if (!staff) throw new Error("forbidden");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { syncTournamentRoles } = await import("@/lib/discord-roles.server");
-    const roles = await syncTournamentRoles(supabaseAdmin, data.tournamentId);
+    // Discord выдаёт роли медленно; один запрос работает недолго, страница сама продолжает до конца.
+    const deadline = Date.now() + ROLE_SYNC_BUDGET_MS;
+    const roles = await syncTournamentRoles(supabaseAdmin, data.tournamentId, deadline);
     const { syncTournamentTeamRoles } = await import("@/lib/discord-team-roles.server");
-    roles.teamRoles = await syncTournamentTeamRoles(supabaseAdmin, data.tournamentId);
+    roles.teamRoles = roles.error === "in_progress" ? [] : await syncTournamentTeamRoles(supabaseAdmin, data.tournamentId, deadline);
+    if (roleSyncPending(roles)) return roles;
     const { syncTournamentRoster } = await import("@/lib/discord-roster.server");
     try { await syncTournamentRoster(supabaseAdmin, data.tournamentId); }
     catch { console.error("Discord roster after role sync failed"); }

@@ -12,7 +12,7 @@ type Client = SupabaseClient<Database>;
  * Приводит роль турнира в Discord к принятым заявкам. Вызывающий сам проверяет права.
  * Не бросает ошибок: сбой Discord не должен отменять решение по заявке.
  */
-export async function syncTournamentRoles(sb: Client, tournamentId: string): Promise<RoleSyncResult> {
+export async function syncTournamentRoles(sb: Client, tournamentId: string, deadline?: number): Promise<RoleSyncResult> {
   const result: RoleSyncResult = { ok: true, roleName: null, added: 0, removed: 0, notOnServer: 0 };
   try {
     const { data: saved, error: savedError } = await sb.from("discord_tournament_roles").select("*").eq("tournament_id", tournamentId).maybeSingle();
@@ -47,7 +47,7 @@ export async function syncTournamentRoles(sb: Client, tournamentId: string): Pro
 
     const token = process.env["DISCORD_BOT_TOKEN"];
     if (!token) return { ...result, ok: false, error: "not_configured" };
-    const ctx: DiscordCtx = { token, guildId: DISCORD_GUILD_ID };
+    const ctx: DiscordCtx = { token, guildId: DISCORD_GUILD_ID, ...(deadline === undefined ? {} : { deadline }) };
 
     // Роль общая для всех сезонов кубка: в Discord снимаем её, только если игрок не получил её за другой турнир.
     const keptElsewhere = async (discordId: string, roleId: string) => {

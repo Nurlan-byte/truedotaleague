@@ -5,7 +5,8 @@ import { DIVISIONS, divisionOf } from "./divisions";
 
 export const DISCORD_API = "https://discord.com/api/v10";
 
-export type RoleSyncError = "not_configured" | "missing_permission" | "discord_unavailable";
+/** "in_progress" — отведённое на один запрос время вышло; следующий вызов продолжит с того же места. */
+export type RoleSyncError = "not_configured" | "missing_permission" | "discord_unavailable" | "in_progress";
 export type RoleSyncResult = {
   ok: boolean;
   roleName: string | null;
@@ -48,7 +49,31 @@ export function roleSyncMessage(result: RoleSyncResult): { level: "warning" | "i
   return { level, text: messages.map((m) => m.text).join(" ") };
 }
 
+/** Обновление не уложилось в один запрос и должно быть продолжено. */
+export function roleSyncPending(result: RoleSyncResult): boolean {
+  return result.error === "in_progress" || (result.teamRoles ?? []).some((r) => r.error === "in_progress");
+}
+
+/** Складывает выданное и снятое за предыдущие запросы с результатом последнего. */
+export function mergeRoleSync(previous: RoleSyncResult | null, next: RoleSyncResult): RoleSyncResult {
+  if (!previous) return next;
+  const before = new Map<string, RoleSyncResult>();
+  for (const r of previous.teamRoles ?? []) if (r.roleName) before.set(r.roleName, r);
+  const add = (now: RoleSyncResult, old: RoleSyncResult | undefined): RoleSyncResult =>
+    old ? { ...now, added: now.added + old.added, removed: now.removed + old.removed } : now;
+  const merged = add(next, previous);
+  const seen = new Set<string>();
+  const teamRoles = (next.teamRoles ?? []).map((r) => {
+    if (r.roleName) seen.add(r.roleName);
+    return add(r, r.roleName ? before.get(r.roleName) : undefined);
+  });
+  for (const [name, r] of before) if (!seen.has(name)) teamRoles.push(r);
+  return { ...merged, roleName: next.roleName ?? previous.roleName, teamRoles };
+}
+
 function singleRoleSyncMessage(result: RoleSyncResult): { level: "warning" | "info" | "success"; text: string } | null {
+  if (result.error === "in_progress")
+    return { level: "warning", text: "Discord отвечает медленно, роли выданы не всем: нажмите «Обновить роли Discord» ещё раз, чтобы продолжить." };
   if (result.error === "missing_permission")
     return { level: "warning", text: "Роли в Discord не выданы: дайте боту право «Управлять ролями» и поднимите его роль выше ролей турниров." };
   if (result.error === "not_configured") return { level: "warning", text: "Роли в Discord не выданы: бот не подключён." };
@@ -59,11 +84,17 @@ function singleRoleSyncMessage(result: RoleSyncResult): { level: "warning" | "in
   return { level: "success", text: `Роль «${result.roleName}» в Discord: выдана ${result.added}, снята ${result.removed}.` };
 }
 
-export type DiscordCtx = { token: string; guildId: string; request?: typeof fetch };
+/** deadline — момент (мс), после которого новые запросы к Discord не начинаются: долгий запрос обрывается у пользователя. */
+export type DiscordCtx = { token: string; guildId: string; request?: typeof fetch; deadline?: number };
+
+export function pastDeadline(ctx: Pick<DiscordCtx, "deadline">, extraMs = 0): boolean {
+  return ctx.deadline !== undefined && Date.now() + extraMs > ctx.deadline;
+}
 
 export async function discordRoleRequest(ctx: DiscordCtx, method: string, path: string, body?: unknown): Promise<Response> {
   const request = ctx.request ?? fetch;
   for (let attempt = 0; ; attempt++) {
+    if (pastDeadline(ctx)) throw new DiscordRoleError("in_progress");
     let response: Response;
     try {
       response = await request(`${DISCORD_API}${path}`, {
@@ -81,7 +112,9 @@ export async function discordRoleRequest(ctx: DiscordCtx, method: string, path: 
     }
     if (response.status === 429 && attempt < 3) {
       const info = (await response.json().catch(() => ({}))) as { retry_after?: number };
-      await new Promise((resolve) => setTimeout(resolve, Math.min(5000, Math.ceil((info.retry_after ?? 1) * 1000))));
+      const wait = Math.min(5000, Math.ceil((info.retry_after ?? 1) * 1000));
+      if (pastDeadline(ctx, wait)) throw new DiscordRoleError("in_progress");
+      await new Promise((resolve) => setTimeout(resolve, wait));
       continue;
     }
     if (response.status === 401 || response.status === 403) throw new DiscordRoleError("missing_permission");
