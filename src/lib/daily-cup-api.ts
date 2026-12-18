@@ -2,8 +2,6 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { DailyDraft, DailyEntry, DailyPlayer, DailyPrivate } from "./daily-cup";
 
-const PLAYER_COLUMNS = "id,nickname,mmr,dotabuff_url,pos,active,created_at";
-const DRAFT_COLUMNS = "id,title,status,pick_order,team_size,pick_seconds,first_team,captain_a_player,captain_b_player,turn_override,turn_started_at,paused_remaining,created_at,started_at,completed_at";
 const PAGE = 1000;
 
 export const dailyPlayersQuery = () => queryOptions({
@@ -11,7 +9,7 @@ export const dailyPlayersQuery = () => queryOptions({
   queryFn: async (): Promise<DailyPlayer[]> => {
     const all: DailyPlayer[] = [];
     for (;;) {
-      const { data, error } = await supabase.from("daily_players").select(PLAYER_COLUMNS).order("created_at").order("id").range(all.length, all.length + PAGE - 1);
+      const { data, error } = await supabase.rpc("daily_public_players").order("created_at").order("id").range(all.length, all.length + PAGE - 1);
       if (error) throw error;
       all.push(...(data as DailyPlayer[]));
       if (!data.length || data.length < PAGE) return all;
@@ -32,7 +30,7 @@ export const dailyPrivateQuery = (enabled: boolean) => queryOptions({
 export const dailyDraftsQuery = () => queryOptions({
   queryKey: ["daily", "drafts"],
   queryFn: async (): Promise<DailyDraft[]> => {
-    const { data, error } = await supabase.from("daily_drafts").select(DRAFT_COLUMNS).order("created_at", { ascending: false }).order("id").limit(200);
+    const { data, error } = await supabase.rpc("daily_public_drafts").order("created_at", { ascending: false }).order("id").limit(200);
     if (error) throw error;
     return data as DailyDraft[];
   },
@@ -44,7 +42,7 @@ export const dailyEntriesQuery = (draftId: string | undefined) => queryOptions({
   queryFn: async (): Promise<DailyEntry[]> => {
     const all: DailyEntry[] = [];
     for (;;) {
-      const { data, error } = await supabase.from("daily_draft_entries").select("*").eq("draft_id", draftId!).order("id").range(all.length, all.length + PAGE - 1);
+      const { data, error } = await supabase.rpc("daily_public_entries", { p_draft: draftId! }).order("id").range(all.length, all.length + PAGE - 1);
       if (error) throw error;
       all.push(...(data as DailyEntry[]));
       if (!data.length || data.length < PAGE) return all;

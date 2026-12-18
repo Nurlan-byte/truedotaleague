@@ -1561,6 +1561,53 @@ export type Database = {
           notes: string
         }[]
       }
+      daily_public_drafts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          captain_a_player: string
+          captain_b_player: string
+          completed_at: string
+          created_at: string
+          first_team: string
+          id: string
+          paused_remaining: number
+          pick_order: string
+          pick_seconds: number
+          started_at: string
+          status: string
+          team_size: number
+          title: string
+          turn_override: string
+          turn_started_at: string
+        }[]
+      }
+      daily_public_entries: {
+        Args: { p_draft: string }
+        Returns: {
+          draft_id: string
+          id: string
+          is_captain: boolean
+          mmr: number
+          nickname: string
+          pick_no: number
+          picked_at: string
+          player_id: string
+          pos: number
+          team: string
+        }[]
+      }
+      daily_public_players: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          created_at: string
+          dotabuff_url: string
+          id: string
+          mmr: number
+          nickname: string
+          pos: number
+        }[]
+      }
       daily_require_staff: {
         Args: Record<PropertyKey, never>
         Returns: undefined
