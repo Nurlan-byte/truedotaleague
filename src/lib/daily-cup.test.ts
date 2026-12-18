@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  dailyError, exportCsv, exportDiscord, filterPool, parsePlayerList, playerStatus, positionLabel, remainingSeconds, teamMmr, turnTeam,
+  TEAMS, dailyError, draftTeams, exportCsv, exportDiscord, filterPool, parsePlayerList, playerStatus, positionLabel, remainingSeconds, teamMmr, turnTeam,
   type DailyDraft, type DailyEntry, type Team,
 } from "./daily-cup";
 
@@ -46,6 +46,52 @@ describe("daily cup pick order", () => {
     expect(turnTeam(draft({ status: "setup" }), base())).toBeNull();
     expect(turnTeam(draft({ status: "completed" }), base())).toBeNull();
     expect(turnTeam(draft(), base().slice(0, 2))).toBeNull();
+  });
+});
+
+describe("daily draft eight teams", () => {
+  const eight = () => [
+    ...TEAMS.map((team) => entry(`cap${team}`, team, null, { is_captain: true })),
+    ...Array.from({ length: 40 }, (_, i) => entry(`free${i}`, null, null)),
+  ];
+  it("supports eight separate captain rosters and completes at five players each", () => {
+    const d = draft({ team_count: 8 });
+    const entries = eight();
+    const order: Team[] = [];
+    for (let i = 0; i < 40; i++) {
+      const team = turnTeam(d, entries);
+      if (!team) break;
+      order.push(team);
+      const free = entries.find((e) => e.team === null)!;
+      free.team = team; free.pick_no = i + 1;
+    }
+    expect(order).toEqual([...TEAMS, ...[...TEAMS].reverse(), ...TEAMS, ...[...TEAMS].reverse()]);
+    expect(TEAMS.map((team) => entries.filter((e) => e.team === team).length)).toEqual([5,5,5,5,5,5,5,5]);
+    expect(turnTeam(d, entries)).toBeNull();
+  });
+  it("rotates circular picks from any of the eight teams", () => {
+    const d = draft({ team_count: 8, pick_order: "alternate", first_team: "H" });
+    const entries = eight();
+    const order: Team[] = [];
+    for (let i = 0; i < 9; i++) {
+      const team = turnTeam(d, entries)!;
+      order.push(team);
+      const free = entries.find((e) => e.team === null)!;
+      free.team = team; free.pick_no = i + 1;
+    }
+    expect(order).toEqual(["H","A","B","C","D","E","F","G","H"]);
+  });
+  it("honors a passed turn and skips full teams beyond B", () => {
+    const entries = [...eight(), ...[1,2,3,4].map((n) => entry(`g${n}`, "G", n))];
+    expect(turnTeam(draft({ team_count: 8, turn_override: "G" }), entries)).toBe("H");
+  });
+  it("recognizes the eighth captain and exports all eight teams", () => {
+    const d = draft({ team_count: 8, captain_players: TEAMS.map((t) => `cap${t}`) });
+    const entries = eight();
+    expect(draftTeams(d)).toEqual(TEAMS);
+    expect(playerStatus({ id: "capH", active: true }, d, entries)).toBe("captain");
+    expect(exportCsv(d, entries)).toContain("Team capH,Captain,,capH,1000");
+    expect(exportDiscord(d, entries)).toContain("**Team capH**");
   });
 });
 

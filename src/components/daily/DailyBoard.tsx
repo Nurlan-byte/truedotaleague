@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { useDailyAction, useServerNow } from "@/hooks/use-daily-cup";
 import { dailyApi } from "@/lib/daily-cup-api";
 import {
-  exportCsv, exportDiscord, filterPool, pickHistory, positionLabel, remainingSeconds, teamAverage, teamMmr, teamName, turnTeam,
+  draftTeams, exportCsv, exportDiscord, filterPool, pickHistory, positionLabel, remainingSeconds, teamAverage, teamMmr, teamName, turnTeam,
   type DailyDraft, type DailyEntry, type DailyPrivate, type PoolFilter,
 } from "@/lib/daily-cup";
 import { PickHistory, PoolFilters, TeamPanel, teamText, teamVar } from "./shared";
@@ -38,6 +38,7 @@ export function DailyBoard({ draft, entries, isStaff, secrets, filter, onFilter 
 }) {
   const [target, setTarget] = useState<DailyEntry | null>(null);
   const [broadcast, setBroadcast] = useState(false);
+  const teams = draftTeams(draft);
   const turn = turnTeam(draft, entries);
   const discord = new Map(secrets.map((s) => [s.id, s.discord_username]));
   const pool = filterPool(entries.filter((e) => e.team === null), filter, (e) => (e.player_id ? discord.get(e.player_id) ?? "" : ""));
@@ -58,8 +59,8 @@ export function DailyBoard({ draft, entries, isStaff, secrets, filter, onFilter 
         <h2 className={cn("truncate font-extrabold", broadcast ? "text-3xl" : "text-xl")}>{draft.title}</h2>
         <Button variant="outline" size="sm" aria-pressed={broadcast} onClick={() => setBroadcast((v) => !v)}><MonitorPlay /> {broadcast ? "Выйти из режима трансляции" : "Режим трансляции"}</Button>
       </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)_minmax(0,1fr)] lg:items-start">
-        <div className="order-2 lg:order-1"><TeamPanel entries={entries} team="A" size={draft.team_size} active={turn === "A"} large={broadcast} /></div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="order-2 grid gap-4 sm:grid-cols-2 lg:order-1">{teams.map((team) => <TeamPanel key={team} entries={entries} team={team} size={draft.team_size} active={turn === team} large={broadcast} />)}</div>
         <section className="panel order-1 grid gap-4 p-5 text-center lg:order-2" aria-label="Текущий ход">
           <p className="label-xs">Daily Cup Draft · пик {pickHistory(entries).length + 1}</p>
           <TurnTimer draft={draft} large={broadcast} />
@@ -84,7 +85,6 @@ export function DailyBoard({ draft, entries, isStaff, secrets, filter, onFilter 
           )}
           <div className="text-left"><p className="label-xs mb-2">Последние пики</p><PickHistory entries={entries} limit={5} /></div>
         </section>
-        <div className="order-3"><TeamPanel entries={entries} team="B" size={draft.team_size} active={turn === "B"} large={broadcast} /></div>
       </div>
 
       <section className="panel p-5" aria-label="Пул игроков">
@@ -133,7 +133,8 @@ export function DailyBoard({ draft, entries, isStaff, secrets, filter, onFilter 
 
 export function CompletedView({ draft, entries, isStaff, canUndo }: { draft: DailyDraft; entries: DailyEntry[]; isStaff: boolean; canUndo: boolean }) {
   const undo = useDailyAction(() => dailyApi.undo(draft.id), "Последний пик отменён, драфт продолжается");
-  const total = teamMmr(entries, "A") + teamMmr(entries, "B");
+  const teams = draftTeams(draft);
+  const total = teams.reduce((sum, team) => sum + teamMmr(entries, team), 0);
   const count = entries.filter((e) => e.team).length;
   const download = () => {
     const url = URL.createObjectURL(new Blob(["\ufeff", exportCsv(draft, entries)], { type: "text/csv;charset=utf-8" }));
@@ -162,13 +163,12 @@ export function CompletedView({ draft, entries, isStaff, canUndo }: { draft: Dai
         </div>
       </section>
       <div className="grid gap-5 lg:grid-cols-2">
-        <TeamPanel entries={entries} team="A" size={draft.team_size} />
-        <TeamPanel entries={entries} team="B" size={draft.team_size} />
+        {teams.map((team) => <TeamPanel key={team} entries={entries} team={team} size={draft.team_size} />)}
       </div>
       <section className="panel p-5" aria-label="История пиков">
         <h2 className="mb-3 text-lg font-bold">История пиков</h2>
         <PickHistory entries={entries} />
-        <p className="mt-3 text-xs text-muted-foreground">Team A: средний {teamAverage(entries, "A").toLocaleString("ru-RU")} · Team B: средний {teamAverage(entries, "B").toLocaleString("ru-RU")}</p>
+        <p className="mt-3 text-xs text-muted-foreground">{teams.map((team) => `Team ${team}: средний ${teamAverage(entries, team).toLocaleString("ru-RU")}`).join(" · ")}</p>
       </section>
     </div>
   );

@@ -138,6 +138,7 @@ export type Database = {
           pos: number | null
           positions: number[]
           team: string | null
+          team_key: string | null
         }
         ComputedFields: never
         Insert: {
@@ -152,6 +153,7 @@ export type Database = {
           pos?: number | null
           positions?: number[]
           team?: string | null
+          team_key?: string | null
         }
         Update: {
           draft_id?: string
@@ -165,6 +167,7 @@ export type Database = {
           pos?: number | null
           positions?: number[]
           team?: string | null
+          team_key?: string | null
         }
         Relationships: [
           {
@@ -189,10 +192,12 @@ export type Database = {
           captain_a_user: string | null
           captain_b_player: string | null
           captain_b_user: string | null
+          captain_players: string[] | null
           completed_at: string | null
           created_at: string
           created_by: string | null
           first_team: string
+          first_team_key: string | null
           id: string
           paused_remaining: number | null
           pick_order: string
@@ -202,19 +207,23 @@ export type Database = {
           team_size: number
           title: string
           turn_override: string | null
+          turn_override_key: string | null
           turn_started_at: string | null
+          daily_team_keys: string[] | null
           daily_turn: string | null
         }
-        ComputedFields: "daily_turn"
+        ComputedFields: "daily_team_keys" | "daily_turn"
         Insert: {
           captain_a_player?: string | null
           captain_a_user?: string | null
           captain_b_player?: string | null
           captain_b_user?: string | null
+          captain_players?: string[] | null
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
           first_team?: string
+          first_team_key?: string | null
           id?: string
           paused_remaining?: number | null
           pick_order?: string
@@ -224,6 +233,7 @@ export type Database = {
           team_size?: number
           title: string
           turn_override?: string | null
+          turn_override_key?: string | null
           turn_started_at?: string | null
         }
         Update: {
@@ -231,10 +241,12 @@ export type Database = {
           captain_a_user?: string | null
           captain_b_player?: string | null
           captain_b_user?: string | null
+          captain_players?: string[] | null
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
           first_team?: string
+          first_team_key?: string | null
           id?: string
           paused_remaining?: number | null
           pick_order?: string
@@ -244,6 +256,7 @@ export type Database = {
           team_size?: number
           title?: string
           turn_override?: string | null
+          turn_override_key?: string | null
           turn_started_at?: string | null
         }
         Relationships: [
@@ -1616,6 +1629,28 @@ export type Database = {
           turn_started_at: string
         }[]
       }
+      daily_public_drafts_v2: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          captain_a_player: string
+          captain_b_player: string
+          captain_players: string[]
+          completed_at: string
+          created_at: string
+          first_team: string
+          id: string
+          paused_remaining: number
+          pick_order: string
+          pick_seconds: number
+          started_at: string
+          status: string
+          team_count: number
+          team_size: number
+          title: string
+          turn_override: string
+          turn_started_at: string
+        }[]
+      }
       daily_public_entries: {
         Args: { p_draft: string }
         Returns: {
@@ -1632,6 +1667,22 @@ export type Database = {
         }[]
       }
       daily_public_entries_v2: {
+        Args: { p_draft: string }
+        Returns: {
+          draft_id: string
+          id: string
+          is_captain: boolean
+          mmr: number
+          nickname: string
+          pick_no: number
+          picked_at: string
+          player_id: string
+          pos: number
+          positions: number[]
+          team: string
+        }[]
+      }
+      daily_public_entries_v3: {
         Args: { p_draft: string }
         Returns: {
           draft_id: string
@@ -1711,6 +1762,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      daily_set_captains_multi: {
+        Args: { p_captains: string[]; p_draft: string }
+        Returns: undefined
+      }
       daily_set_paused: {
         Args: { p_draft: string; p_paused: boolean }
         Returns: undefined
@@ -1724,6 +1779,15 @@ export type Database = {
         Returns: undefined
       }
       daily_start_draft: { Args: { p_draft: string }; Returns: undefined }
+      daily_team_keys: {
+        Args: {
+          _d: Omit<
+            Database["public"]["Tables"]["daily_drafts"]["Row"],
+            Database["public"]["Tables"]["daily_drafts"]["ComputedFields"]
+          >
+        }
+        Returns: string[]
+      }
       daily_turn: {
         Args: {
           _d: Omit<

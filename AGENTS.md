@@ -27,3 +27,5 @@
 - Daily Cup Draft tables have no client read policies; viewers read through the daily_public_* SECURITY DEFINER functions that return only public columns, and only daily_sync stays directly readable for realtime. Why: public pages need the draft without exposing account IDs, Discord names or notes.
 - The Daily Cup player list is mirrored to Discord by a staff-only server function that rebuilds the whole list from the database and edits the same stored webhook messages under a lease; clients trigger it after each player change. Why: one durable list message, no duplicates on concurrent edits.
 - Daily Cup players and draft entries store every playable position in `positions`; `pos` remains a first-position mirror for older clients, with staff RPCs keeping both in sync. Why: multiple roles without breaking the published app during rollout.
+
+- Daily Draft uses ordered captain_players and additive team_key fields for up to eight teams; legacy A/B fields stay as mirrors and public versioned RPCs project canonical values. Why: multi-team picks and history without breaking the deployed two-team client.

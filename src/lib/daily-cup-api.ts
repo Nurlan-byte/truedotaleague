@@ -30,7 +30,7 @@ export const dailyPrivateQuery = (enabled: boolean) => queryOptions({
 export const dailyDraftsQuery = () => queryOptions({
   queryKey: ["daily", "drafts"],
   queryFn: async (): Promise<DailyDraft[]> => {
-    const { data, error } = await supabase.rpc("daily_public_drafts").order("created_at", { ascending: false }).order("id").limit(200);
+    const { data, error } = await supabase.rpc("daily_public_drafts_v2").order("created_at", { ascending: false }).order("id").limit(200);
     if (error) throw error;
     return data as DailyDraft[];
   },
@@ -42,7 +42,7 @@ export const dailyEntriesQuery = (draftId: string | undefined) => queryOptions({
   queryFn: async (): Promise<DailyEntry[]> => {
     const all: DailyEntry[] = [];
     for (;;) {
-      const { data, error } = await supabase.rpc("daily_public_entries_v2", { p_draft: draftId! }).order("id").range(all.length, all.length + PAGE - 1);
+      const { data, error } = await supabase.rpc("daily_public_entries_v3", { p_draft: draftId! }).order("id").range(all.length, all.length + PAGE - 1);
       if (error) throw error;
       all.push(...(data as DailyEntry[]));
       if (!data.length || data.length < PAGE) return all;
@@ -82,8 +82,8 @@ export const dailyApi = {
   createDraft: (title: string) => run(supabase.rpc("daily_create_draft", { p_title: title })),
   updateDraft: (id: string, s: { title: string; pick_order: string; team_size: number; pick_seconds: number; first_team: string }) =>
     run(supabase.rpc("daily_update_draft", { p_draft: id, p_title: s.title, p_pick_order: s.pick_order, p_team_size: s.team_size, p_pick_seconds: s.pick_seconds, p_first_team: s.first_team })),
-  setCaptains: (id: string, a: string | null, b: string | null) =>
-    run(supabase.rpc("daily_set_captains", { p_draft: id, p_a: nullable(a), p_b: nullable(b), p_a_user: nullable<string>(null), p_b_user: nullable<string>(null) })),
+  setCaptains: (id: string, captains: (string | null)[]) =>
+    run(supabase.rpc("daily_set_captains_multi", { p_draft: id, p_captains: captains as string[] })),
   start: (id: string) => run(supabase.rpc("daily_start_draft", { p_draft: id })),
   pick: (id: string, entry: string) => run(supabase.rpc("daily_pick", { p_draft: id, p_entry: entry })),
   undo: (id: string) => run(supabase.rpc("daily_undo_pick", { p_draft: id })),

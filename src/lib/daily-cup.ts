@@ -1,4 +1,6 @@
-export type Team = "A" | "B";
+export const TEAMS = ["A", "B", "C", "D", "E", "F", "G", "H"] as const;
+export type Team = typeof TEAMS[number];
+export const draftTeams = (draft: { team_count?: number }) => TEAMS.slice(0, draft.team_count ?? 2);
 export type DraftStatus = "setup" | "live" | "paused" | "completed";
 export type PickOrder = "snake" | "alternate";
 
@@ -6,6 +8,7 @@ export type DailyPlayer = { id: string; nickname: string; mmr: number; dotabuff_
 export type DailyPrivate = { id: string; discord_username: string; notes: string; paid: boolean };
 export type DailyDraft = {
   id: string; title: string; status: DraftStatus; pick_order: PickOrder; team_size: number; pick_seconds: number; first_team: Team;
+  captain_players?: (string | null)[]; team_count?: number;
   captain_a_player: string | null; captain_b_player: string | null; turn_override: Team | null; turn_started_at: string | null;
   paused_remaining: number | null; created_at: string; started_at: string | null; completed_at: string | null;
 };
@@ -24,23 +27,24 @@ export const positionLabel = (positions: readonly number[] | null | undefined) =
   const valid = normalizePositions(positions);
   return valid.length ? `${valid.join("/")} · ${valid.map((pos) => POSITIONS[pos]).join(" / ")}` : "Любая";
 };
-export const otherTeam = (team: Team): Team => (team === "A" ? "B" : "A");
-
 export const STATUS_LABEL: Record<DraftStatus, string> = { setup: "Подготовка", live: "Идёт драфт", paused: "Пауза", completed: "Завершён" };
 
 /** Whose pick it is; mirrors the database rule so every screen agrees with the server. */
-export function turnTeam(draft: Pick<DailyDraft, "status" | "pick_order" | "team_size" | "first_team" | "turn_override">, entries: Pick<DailyEntry, "team" | "pick_no">[]): Team | null {
+export function turnTeam(draft: Pick<DailyDraft, "status" | "pick_order" | "team_size" | "first_team" | "turn_override" | "team_count">, entries: Pick<DailyEntry, "team" | "pick_no">[]): Team | null {
   if (draft.status !== "live" && draft.status !== "paused") return null;
   const picks = entries.filter((e) => e.pick_no !== null).length;
-  const a = entries.filter((e) => e.team === "A").length;
-  const b = entries.filter((e) => e.team === "B").length;
-  const free = entries.filter((e) => e.team === null).length;
-  if (free === 0 || (a >= draft.team_size && b >= draft.team_size)) return null;
-  const first = draft.first_team;
-  let team: Team = draft.turn_override
-    ?? (draft.pick_order === "alternate" ? (picks % 2 === 0 ? first : otherTeam(first)) : (Math.floor((picks + 1) / 2) % 2 === 0 ? first : otherTeam(first)));
-  if ((team === "A" ? a : b) >= draft.team_size) team = otherTeam(team);
-  return team;
+  const teams = draftTeams(draft);
+  if (!entries.some((e) => e.team === null)) return null;
+  const firstIndex = Math.max(0, teams.indexOf(draft.first_team));
+  const round = Math.floor(picks / teams.length);
+  const offset = draft.pick_order === "snake" && round % 2 === 1 ? teams.length - 1 - picks % teams.length : picks % teams.length;
+  const scheduled = draft.turn_override ?? teams[(firstIndex + offset) % teams.length]!;
+  const index = Math.max(0, teams.indexOf(scheduled));
+  for (let i = 0; i < teams.length; i++) {
+    const team = teams[(index + i) % teams.length]!;
+    if (entries.filter((e) => e.team === team).length < draft.team_size) return team;
+  }
+  return null;
 }
 
 export function teamRoster(entries: DailyEntry[], team: Team): DailyEntry[] {
@@ -146,7 +150,7 @@ const csvCell = (value: string | number) => {
 
 export function exportCsv(draft: DailyDraft, entries: DailyEntry[]): string {
   const lines = [["Team", "Role", "Pick", "Nickname", "MMR", "Positions"].join(",")];
-  for (const team of ["A", "B"] as const) {
+  for (const team of draftTeams(draft)) {
     for (const e of teamRoster(entries, team)) {
       lines.push([teamName(entries, team), e.is_captain ? "Captain" : "Player", e.pick_no ?? "", e.nickname, e.mmr, positionNumbers(e.positions)].map(csvCell).join(","));
     }
@@ -160,7 +164,7 @@ export function exportDiscord(draft: DailyDraft, entries: DailyEntry[]): string 
     `**${md(teamName(entries, team))}** — ${teamMmr(entries, team)} MMR (средний ${teamAverage(entries, team)})`,
     ...teamRoster(entries, team).map((e) => `${e.is_captain ? "👑" : `${e.pick_no}.`} ${md(e.nickname)} — ${e.mmr}${positionNumbers(e.positions) ? ` · pos ${positionNumbers(e.positions)}` : ""}`),
   ].join("\n");
-  return `🏆 **${md(draft.title)} — DRAFT COMPLETED**\n\n${block("A")}\n\n${block("B")}`;
+  return `🏆 **${md(draft.title)} — DRAFT COMPLETED**\n\n${draftTeams(draft).map(block).join("\n\n")}`;
 }
 
 const ERRORS: Record<string, string> = {
@@ -177,7 +181,8 @@ const ERRORS: Record<string, string> = {
   not_in_setup: "Драфт уже начался — настройки и капитаны меняются только до старта.",
   same_captain: "Капитаны должны быть разными игроками.",
   captain_not_in_pool: "Капитан должен быть в общем списке и участвовать в драфте.",
-  captains_required: "Выберите двух капитанов.",
+  bad_captain_count: "Выберите от 2 до 8 команд.",
+  captains_required: "Выберите капитана для каждой команды.",
   pool_empty: "В пуле нет игроков для выбора. Добавьте игроков.",
   draft_paused: "Драфт на паузе. Продолжите его, чтобы выбирать игроков.",
   draft_not_live: "Драфт сейчас не идёт.",

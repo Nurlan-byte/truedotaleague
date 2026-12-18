@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { useDailyAction } from "@/hooks/use-daily-cup";
 import { dailyApi, dailyPrivateQuery } from "@/lib/daily-cup-api";
-import { STATUS_LABEL, filterPool, positionLabel, type DailyDraft, type DailyPlayer, type Team } from "@/lib/daily-cup";
+import { STATUS_LABEL, TEAMS, draftTeams, filterPool, positionLabel, type DailyDraft, type DailyPlayer, type Team } from "@/lib/daily-cup";
 import { DiscordImportDialog, PlayerFormDialog } from "./PlayerDialogs";
 import { selectCls, teamBorder, teamText } from "./shared";
 
@@ -39,33 +39,41 @@ function CaptainCard({ team, player }: { team: Team; player: DailyPlayer | undef
 }
 
 function CaptainsDialog({ open, onOpenChange, draft, players }: { open: boolean; onOpenChange: (open: boolean) => void; draft: DailyDraft; players: DailyPlayer[] }) {
-  const [a, setA] = useState(draft.captain_a_player);
-  const [b, setB] = useState(draft.captain_b_player);
+  const initial = () => draft.captain_players ?? [draft.captain_a_player, draft.captain_b_player];
+  const [captains, setCaptains] = useState<(string | null)[]>(initial);
+  const [slot, setSlot] = useState(0);
   const [q, setQ] = useState("");
-  const save = useDailyAction(() => dailyApi.setCaptains(draft.id, a, b), "Капитаны сохранены");
+  const save = useDailyAction(() => dailyApi.setCaptains(draft.id, captains), "Капитаны сохранены");
   const pool = filterPool(players.filter((p) => p.active), { q });
-  const byId = (id: string | null) => players.find((p) => p.id === id);
-  const choose = (team: Team, id: string) => {
-    if (team === "A") { setA(a === id ? null : id); if (b === id) setB(null); }
-    else { setB(b === id ? null : id); if (a === id) setA(null); }
+  const choose = (id: string) => {
+    setCaptains((prev) => prev.map((value, index) => index === slot ? (value === id ? null : id) : value === id ? null : value));
   };
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (next) { setA(draft.captain_a_player); setB(draft.captain_b_player); setQ(""); } onOpenChange(next); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+    <Dialog open={open} onOpenChange={(next) => { if (next) { setCaptains(initial()); setSlot(0); setQ(""); } onOpenChange(next); }}>
+      <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1rem)] flex-col gap-3 overflow-y-auto p-4 sm:max-w-3xl sm:p-6">
         <DialogHeader>
           <DialogTitle>Выбор капитанов</DialogTitle>
-          <DialogDescription>Назначьте двух капитанов из общего списка. Они станут лидерами команд и выйдут из свободного пула.</DialogDescription>
+          <DialogDescription>Выберите от 2 до 8 команд. У каждой — свой капитан из общего списка. Пики за всех делает модератор.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2"><CaptainCard team="A" player={byId(a)} /><CaptainCard team="B" player={byId(b)} /></div>
+        <div className="grid gap-1.5"><Label htmlFor="captain-count">Количество команд</Label>
+          <select id="captain-count" className={selectCls} value={captains.length} onChange={(e) => {
+            const count = Number(e.target.value);
+            setCaptains((prev) => Array.from({ length: count }, (_, i) => prev[i] ?? null));
+            setSlot((prev) => Math.min(prev, count - 1));
+          }}>{[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} команд · {n} капитанов</option>)}</select>
+        </div>
+        <p className="text-sm text-muted-foreground">Выбрано капитанов: {captains.filter(Boolean).length} из {captains.length}. Нажмите на команду, затем на игрока.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {captains.map((id, index) => <Button key={TEAMS[index]} variant={slot === index ? "default" : "outline"} className="h-auto min-w-0 flex-col items-start px-3 py-2" aria-pressed={slot === index} aria-label={`Назначить капитана Team ${TEAMS[index]}`} onClick={() => setSlot(index)}>
+            <span>Team {TEAMS[index]}</span><span className="block w-full truncate text-xs">{players.find((p) => p.id === id)?.nickname ?? "Не выбран"}</span>
+          </Button>)}
+        </div>
         <Input aria-label="Поиск капитана" placeholder="Поиск по нику" value={q} onChange={(e) => setQ(e.target.value)} />
-        <ul className="grid max-h-72 gap-2 overflow-y-auto">
+        <ul className="grid min-h-16 max-h-72 shrink gap-2 overflow-y-auto">
           {pool.map((p) => (
             <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border px-3 py-2">
-              <span className="min-w-0"><span className="block truncate font-semibold">{p.nickname}</span><span className="block text-xs text-muted-foreground">{p.mmr.toLocaleString("ru-RU")} MMR · {positionLabel(p.positions)}</span></span>
-              <span className="flex gap-1">
-                <Button size="sm" variant={a === p.id ? "default" : "outline"} aria-pressed={a === p.id} aria-label={`${p.nickname} — капитан Team A`} onClick={() => choose("A", p.id)}>Team A</Button>
-                <Button size="sm" variant={b === p.id ? "default" : "outline"} aria-pressed={b === p.id} aria-label={`${p.nickname} — капитан Team B`} onClick={() => choose("B", p.id)}>Team B</Button>
-              </span>
+              <span className="min-w-0"><span className="block truncate font-semibold">{p.nickname}</span><span className="block text-xs text-muted-foreground">{p.mmr.toLocaleString("ru-RU")} MMR · {positionLabel(p.positions)}{captains.includes(p.id) ? ` · Капитан Team ${TEAMS[captains.indexOf(p.id)]}` : ""}</span></span>
+              <Button size="sm" variant={captains[slot] === p.id ? "default" : "outline"} aria-pressed={captains[slot] === p.id} aria-label={`${p.nickname} — капитан Team ${TEAMS[slot]}`} onClick={() => choose(p.id)}>Team {TEAMS[slot]}</Button>
             </li>
           ))}
           {!pool.length && <li className="text-sm text-muted-foreground">Никого не найдено. Добавьте игроков в общий список.</li>}
@@ -88,18 +96,20 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
   const secrets = useQuery(dailyPrivateQuery(isStaff));
   const [captainsOpen, setCaptainsOpen] = useState(false);
   const [settings, setSettings] = useState({ title: draft.title, pick_order: draft.pick_order as string, team_size: draft.team_size, pick_seconds: draft.pick_seconds, first_team: draft.first_team as string });
-  const saveSettings = useDailyAction(() => dailyApi.updateDraft(draft.id, settings), "Настройки сохранены");
+  const saveSettings = useDailyAction(() => dailyApi.updateDraft(draft.id, { ...settings, first_team: effectiveFirst }), "Настройки сохранены");
   const start = useDailyAction(() => dailyApi.start(draft.id), "Драфт начался");
   const active = players.filter((p) => p.active);
-  const capA = players.find((p) => p.id === draft.captain_a_player);
-  const capB = players.find((p) => p.id === draft.captain_b_player);
-  const free = active.length - (capA ? 1 : 0) - (capB ? 1 : 0);
-  const needed = (draft.team_size - 1) * 2;
+  const teams = draftTeams(draft);
+  const effectiveFirst = teams.includes(settings.first_team as Team) ? settings.first_team : draft.first_team;
+  const captainIds = draft.captain_players ?? [draft.captain_a_player, draft.captain_b_player];
+  const captains = teams.map((_, i) => active.find((p) => p.id === captainIds[i]));
+  const free = active.length - captains.filter(Boolean).length;
+  const needed = (draft.team_size - 1) * teams.length;
   const problems = [
-    ...(!capA || !capB ? ["Выберите двух капитанов"] : []),
+    ...(captains.some((p) => !p) ? ["Выберите капитана для каждой команды"] : []),
     ...(free < 1 ? ["Добавьте игроков в пул"] : []),
   ];
-  const dirty = settings.title !== draft.title || settings.pick_order !== draft.pick_order || settings.team_size !== draft.team_size || settings.pick_seconds !== draft.pick_seconds || settings.first_team !== draft.first_team;
+  const dirty = settings.title !== draft.title || settings.pick_order !== draft.pick_order || settings.team_size !== draft.team_size || settings.pick_seconds !== draft.pick_seconds || effectiveFirst !== draft.first_team;
 
   return (
     <div className="grid gap-5">
@@ -111,7 +121,8 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
       </div>
 
       <section className="panel p-5" aria-label="Капитаны">
-        <div className="grid gap-3 sm:grid-cols-2"><CaptainCard team="A" player={capA} /><CaptainCard team="B" player={capB} /></div>
+        <p className="mb-3 text-sm font-semibold">Команд: {teams.length} · Капитанов: {captains.filter(Boolean).length}/{teams.length}</p>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{teams.map((team, i) => <CaptainCard key={team} team={team} player={captains[i]} />)}</div>
         {!isStaff && <p className="mt-4 text-sm text-muted-foreground">Драфт «{draft.title}» готовится: в пуле {active.length} игроков. Страница обновится сама, когда модератор начнёт.</p>}
       </section>
 
@@ -135,13 +146,13 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
               <div className="grid gap-1.5 lg:col-span-1"><Label htmlFor="ds-title">Название</Label><Input id="ds-title" maxLength={80} value={settings.title} onChange={(e) => setSettings({ ...settings, title: e.target.value })} /></div>
               <div className="grid gap-1.5"><Label htmlFor="ds-order">Порядок пиков</Label>
                 <select id="ds-order" className={selectCls} value={settings.pick_order} onChange={(e) => setSettings({ ...settings, pick_order: e.target.value })}>
-                  <option value="snake">Змейка: A B B A A B B A</option>
-                  <option value="alternate">По очереди: A B A B</option>
+                  <option value="snake">Змейка: вперёд, затем назад</option>
+                  <option value="alternate">По очереди: по кругу</option>
                 </select>
               </div>
               <div className="grid gap-1.5"><Label htmlFor="ds-first">Первым выбирает</Label>
-                <select id="ds-first" className={selectCls} value={settings.first_team} onChange={(e) => setSettings({ ...settings, first_team: e.target.value })}>
-                  <option value="A">Team A</option><option value="B">Team B</option>
+                <select id="ds-first" className={selectCls} value={effectiveFirst} onChange={(e) => setSettings({ ...settings, first_team: e.target.value })}>
+                  {teams.map((team) => <option key={team} value={team}>Team {team}</option>)}
                 </select>
               </div>
               <div className="grid gap-1.5"><Label htmlFor="ds-size">Игроков в команде</Label><Input id="ds-size" type="number" min={2} max={10} value={settings.team_size} onChange={(e) => setSettings({ ...settings, team_size: Number(e.target.value) })} /></div>
@@ -151,7 +162,7 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
           </section>
           <DiscordImportDialog open={addOpen} onOpenChange={setAddOpen} existing={players} secrets={secrets.data ?? []} onManual={() => setManualOpen(true)} />
           <PlayerFormDialog open={manualOpen} onOpenChange={setManualOpen} player={null} secret={undefined} />
-          <CaptainsDialog open={captainsOpen} onOpenChange={setCaptainsOpen} draft={draft} players={players} />
+          {captainsOpen && <CaptainsDialog open={captainsOpen} onOpenChange={setCaptainsOpen} draft={draft} players={players} />}
         </>
       )}
     </div>
