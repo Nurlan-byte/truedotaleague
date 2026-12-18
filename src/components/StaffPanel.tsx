@@ -1,10 +1,11 @@
 import { notifyDiscord, removeDiscordPosts, syncDiscordRoles } from "@/lib/discord-notify.functions";
 import { roleSyncMessage, type RoleSyncResult } from "@/lib/discord-roles";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowDown, ArrowUp, Check, History, Pencil, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Check, History, LoaderCircle, Pencil, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TeamLogo } from "@/components/TeamLogo";
@@ -52,6 +53,14 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
   const [finishOpen, setFinishOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["league"] });
+  const syncRoles = useServerFn(syncDiscordRoles);
+  const roleSync = useMutation({
+    mutationFn: () => syncRoles({ data: { tournamentId: t.id } }),
+    retry: false,
+    onSuccess: (result) => showRoleSync(result, false),
+    onError: () => toast.error("Не удалось обновить роли Discord. Проверьте соединение и попробуйте снова."),
+  });
+  const roleMessage = roleSync.data ? roleSyncMessage(roleSync.data) : null;
 
   const run = useMutation({
     mutationFn: async (fn: () => PromiseLike<{ error: { message: string } | null }>) => {
@@ -107,16 +116,14 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
             )}
             {s !== "cancelled" && s !== "finished" && (
               <button
+                type="button"
                 className={btnGhost}
-                onClick={async () => {
-                  try {
-                    showRoleSync(await syncDiscordRoles({ data: { tournamentId: t.id } }), false);
-                  } catch {
-                    toast.error("Не удалось обновить роли Discord");
-                  }
-                }}
+                disabled={roleSync.isPending}
+                aria-busy={roleSync.isPending}
+                onClick={() => roleSync.mutate()}
               >
-                Обновить роли Discord
+                {roleSync.isPending && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                {roleSync.isPending ? "Обновляем роли Discord…" : "Обновить роли Discord"}
               </button>
             )}
               <Button
@@ -142,6 +149,17 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
               >
                 <Trash2 className="size-4" /> {deleting ? "Удаление…" : "Удалить турнир"}
               </Button>
+          </div>
+          <div role="status" aria-live="polite" aria-atomic="true" className="break-words text-sm">
+            {roleSync.isPending ? (
+              <p className="text-muted-foreground">Обновляем роли игроков принятых команд. Дождитесь результата — Discord может отвечать не сразу.</p>
+            ) : roleSync.isError ? (
+              <p className="text-destructive">Не удалось получить результат обновления. Проверьте соединение и нажмите «Обновить роли Discord» ещё раз.</p>
+            ) : roleSync.isSuccess ? (
+              <p className={roleMessage?.level === "warning" ? "text-destructive" : "text-foreground"}>
+                {roleMessage?.text ?? "Обновление завершено: нет принятых игроков, которым нужно выдать роль."}
+              </p>
+            ) : null}
           </div>
         </Box>
       )}
@@ -284,6 +302,7 @@ type Snap = { name?: string; tag?: string; logo_url?: string | null; members?: {
 
 function StaffApplications({ tournamentId, isAdmin, userId }: { tournamentId: string; isAdmin: boolean; userId: string }) {
   const qc = useQueryClient();
+  const notify = useServerFn(notifyDiscord);
   const { ask, dialog } = useReasonDialog();
   const { data = [], isLoading } = useQuery(tournamentApplicationsQuery(tournamentId));
   const decide = async (id: string, accept: boolean) => {
@@ -294,7 +313,9 @@ function StaffApplications({ tournamentId, isAdmin, userId }: { tournamentId: st
     }
     const { error } = await supabase.rpc("decide_application", { p_id: id, p_accept: accept, p_reason: reason || undefined });
     if (error) return toast.error(rpcErrorText(error));
-    if (accept) notifyDiscord({ data: { kind: "application_accepted", applicationId: id } }).then((r) => { if (r.roles) showRoleSync(r.roles, true); }).catch(() => {});
+    if (accept) notify({ data: { kind: "application_accepted", applicationId: id } }).then((r) => { if (r.roles) showRoleSync(r.roles, true); }).catch(() => {
+      toast.warning("Заявка принята, но обновление Discord не подтверждено. Нажмите «Обновить роли Discord» в управлении турниром.");
+    });
     if (!accept) removeDiscordPosts({ data: { applicationId: id } }).catch(() => {});
     toast.success(accept ? "Заявка принята" : "Заявка отклонена");
     qc.invalidateQueries({ queryKey: ["league"] });

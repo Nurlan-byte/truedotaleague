@@ -1,6 +1,7 @@
 import { notifyDiscord, removeDiscordPosts } from "@/lib/discord-notify.functions";
 import { showRoleSync } from "@/components/StaffPanel";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Inbox, X } from "lucide-react";
 import { toast } from "sonner";
@@ -31,6 +32,7 @@ type Snapshot = { name?: string; tag?: string; logo_url?: string | null; members
 function ApplicationsPage() {
   const { isAdmin, checking, user } = useAdmin();
   const qc = useQueryClient();
+  const notify = useServerFn(notifyDiscord);
   const { data, isLoading } = useQuery({ ...pendingApplicationsQuery(), enabled: isAdmin });
 
   const decide = useMutation({
@@ -43,7 +45,9 @@ function ApplicationsPage() {
       if (error) throw error;
     },
     onSuccess: (_d, v) => {
-      if (v.accept) notifyDiscord({ data: { kind: "application_accepted", applicationId: v.id } }).then((r) => { if (r.roles) showRoleSync(r.roles, true); }).catch(() => {});
+      if (v.accept) notify({ data: { kind: "application_accepted", applicationId: v.id } }).then((r) => { if (r.roles) showRoleSync(r.roles, true); }).catch(() => {
+        toast.warning("Заявка принята, но обновление Discord не подтверждено. Нажмите «Обновить роли Discord» в управлении турниром.");
+      });
       if (!v.accept) removeDiscordPosts({ data: { applicationId: v.id } }).catch(() => {});
       toast.success(v.accept ? "Заявка принята" : "Заявка отклонена");
       qc.invalidateQueries({ queryKey: ["league"] });
