@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { DailyDraft, DailyEntry, DailyPlayer, DailyPrivate } from "./daily-cup";
 
 const PLAYER_COLUMNS = "id,nickname,mmr,dotabuff_url,pos,active,created_at";
+const DRAFT_COLUMNS = "id,title,status,pick_order,team_size,pick_seconds,first_team,captain_a_player,captain_b_player,turn_override,turn_started_at,paused_remaining,created_at,started_at,completed_at";
 const PAGE = 1000;
 
 export const dailyPlayersQuery = () => queryOptions({
@@ -31,7 +32,7 @@ export const dailyPrivateQuery = (enabled: boolean) => queryOptions({
 export const dailyDraftsQuery = () => queryOptions({
   queryKey: ["daily", "drafts"],
   queryFn: async (): Promise<DailyDraft[]> => {
-    const { data, error } = await supabase.from("daily_drafts").select("*").order("created_at", { ascending: false }).order("id").limit(200);
+    const { data, error } = await supabase.from("daily_drafts").select(DRAFT_COLUMNS).order("created_at", { ascending: false }).order("id").limit(200);
     if (error) throw error;
     return data as DailyDraft[];
   },
