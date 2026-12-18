@@ -1,5 +1,6 @@
 // Server-only helpers for the Discord OAuth2 flow.
 // Never import this module from client/browser code.
+import { discordTokenError, type DiscordTokenError } from "./discord-oauth";
 
 export const DISCORD_CALLBACK_PATH = "/api/public/auth/discord/callback";
 export const STATE_COOKIE = "tdl_discord_state";
@@ -17,6 +18,41 @@ export function getDiscordConfig(request: Request): DiscordConfig | null {
   const origin = new URL(request.url).origin;
   const redirectUri = process.env["DISCORD_REDIRECT_URI"] || `${origin}${DISCORD_CALLBACK_PATH}`;
   return { clientId, clientSecret, redirectUri };
+}
+
+/** Exchange each one-use code once; retrying can extend Discord's rate limit. */
+export async function exchangeDiscordCode(config: DiscordConfig, code: string): Promise<
+  { accessToken: string; error?: never } | { error: DiscordTokenError; accessToken?: never }
+> {
+  try {
+    const response = await fetch("https://discord.com/api/oauth2/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: config.redirectUri,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const error = discordTokenError(response.status, body);
+      // Only safe categories: never log token responses or request credentials.
+      console.error("discord token exchange failed", response.status, error);
+      return { error };
+    }
+    if (body && typeof body === "object" && "access_token" in body &&
+      typeof body.access_token === "string" && body.access_token) {
+      return { accessToken: body.access_token };
+    }
+    return { error: "discord_unavailable" };
+  } catch {
+    console.error("discord token exchange unavailable");
+    return { error: "discord_unavailable" };
+  }
 }
 
 export function buildStateCookie(value: string, maxAgeSeconds: number, secure: boolean): string {

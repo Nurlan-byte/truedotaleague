@@ -3,6 +3,7 @@ import {
   buildStateCookie,
   discordAvatarUrl,
   discordEmail,
+  exchangeDiscordCode,
   fetchDiscordGuildProfile,
   getDiscordConfig,
   hasVerifiedDiscordEmail,
@@ -47,30 +48,9 @@ export const Route = createFileRoute("/api/public/auth/discord/callback")({
         if (!config) return fail(origin, "not_configured", secure);
 
         // 1. Exchange the authorization code for an access token.
-        let accessToken: string;
-        try {
-          const tokenRes = await fetch("https://discord.com/api/oauth2/token", {
-            method: "POST",
-            headers: { "content-type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({
-              client_id: config.clientId,
-              client_secret: config.clientSecret,
-              grant_type: "authorization_code",
-              code,
-              redirect_uri: config.redirectUri,
-            }),
-          });
-          if (!tokenRes.ok) {
-            console.error("discord token exchange failed", tokenRes.status, await tokenRes.text());
-            return fail(origin, "invalid_code", secure);
-          }
-          const token = (await tokenRes.json()) as { access_token?: string };
-          if (!token.access_token) return fail(origin, "invalid_code", secure);
-          accessToken = token.access_token;
-        } catch (e) {
-          console.error("discord token exchange error", e);
-          return fail(origin, "invalid_code", secure);
-        }
+        const exchange = await exchangeDiscordCode(config, code);
+        if (exchange.error) return fail(origin, exchange.error, secure);
+        const accessToken = exchange.accessToken;
 
         // 2. Load the Discord profile.
         let discordUser: DiscordUser;
