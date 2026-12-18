@@ -54,6 +54,10 @@ export async function syncTournamentRoster(sb: Client, tournamentId: string) {
     if (appError) throw appError;
     const ids = [...new Set((applications ?? []).map((a) => a.team_id))];
     const teams: RosterTeam[] = [];
+    const { data: roleRows, error: roleError } = ids.length
+      ? await sb.from("discord_team_roles").select("team_id, role_id").in("team_id", ids)
+      : { data: [], error: null };
+    if (roleError) throw roleError;
     if (ids.length) {
       const { data: rows, error } = await sb.from("teams").select("id, name, owner_id").in("id", ids);
       if (error) throw error;
@@ -62,7 +66,7 @@ export async function syncTournamentRoster(sb: Client, tournamentId: string) {
       for (const id of ids) {
         const team = rows?.find((t) => t.id === id);
         if (!team) continue;
-        teams.push({ id, name: team.name, players: (members ?? []).filter((m) => m.team_id === id).map((m) => ({
+        teams.push({ id, name: team.name, roleId: roleRows?.find((r) => r.team_id === id)?.role_id ?? null, players: (members ?? []).filter((m) => m.team_id === id).map((m) => ({
           name: m.profiles?.nickname || m.nickname || "Игрок", rating: m.profiles?.competitive_rating ?? m.mmr ?? m.profiles?.mmr ?? null,
           captain: m.profile_id === team.owner_id, position: m.position,
         })) });

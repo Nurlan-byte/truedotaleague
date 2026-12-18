@@ -206,6 +206,67 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_team_role_grants: {
+        Row: {
+          created_at: string
+          discord_id: string
+          role_id: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          discord_id: string
+          role_id: string
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          discord_id?: string
+          role_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_team_role_grants_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "discord_team_roles"
+            referencedColumns: ["team_id"]
+          },
+        ]
+      }
+      discord_team_roles: {
+        Row: {
+          created_by_bot: boolean
+          lock_token: string | null
+          locked_until: string | null
+          role_id: string | null
+          role_name: string | null
+          team_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_by_bot?: boolean
+          lock_token?: string | null
+          locked_until?: string | null
+          role_id?: string | null
+          role_name?: string | null
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_by_bot?: boolean
+          lock_token?: string | null
+          locked_until?: string | null
+          role_id?: string | null
+          role_name?: string | null
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       discord_tournament_roles: {
         Row: {
           created_by_bot: boolean
@@ -1282,6 +1343,10 @@ export type Database = {
       }
       claim_discord_roster: {
         Args: { p_token: string; p_tournament_id: string }
+        Returns: boolean
+      }
+      claim_discord_team_role: {
+        Args: { p_team_id: string; p_token: string }
         Returns: boolean
       }
       create_team: { Args: { p_name: string; p_tag: string }; Returns: string }

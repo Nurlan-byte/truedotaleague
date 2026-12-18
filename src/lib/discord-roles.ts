@@ -14,6 +14,8 @@ export type RoleSyncResult = {
   /** Игроки состава, которых нет на сервере лиги: роль выдать некому. */
   notOnServer: number;
   error?: RoleSyncError;
+  /** Дополнительные роли команд, сверенные вместе с ролью кубка. */
+  teamRoles?: RoleSyncResult[];
 };
 
 export class DiscordRoleError extends Error {
@@ -40,6 +42,13 @@ export function diffGrants(desired: readonly string[], granted: readonly string[
 }
 
 export function roleSyncMessage(result: RoleSyncResult): { level: "warning" | "info" | "success"; text: string } | null {
+  const messages = [singleRoleSyncMessage(result), ...(result.teamRoles ?? []).map(singleRoleSyncMessage)].filter((m) => m !== null);
+  if (!messages.length) return null;
+  const level = messages.some((m) => m.level === "warning") ? "warning" : messages.some((m) => m.level === "info") ? "info" : "success";
+  return { level, text: messages.map((m) => m.text).join(" ") };
+}
+
+function singleRoleSyncMessage(result: RoleSyncResult): { level: "warning" | "info" | "success"; text: string } | null {
   if (result.error === "missing_permission")
     return { level: "warning", text: "Роли в Discord не выданы: дайте боту право «Управлять ролями» и поднимите его роль выше ролей турниров." };
   if (result.error === "not_configured") return { level: "warning", text: "Роли в Discord не выданы: бот не подключён." };
@@ -52,7 +61,7 @@ export function roleSyncMessage(result: RoleSyncResult): { level: "warning" | "i
 
 export type DiscordCtx = { token: string; guildId: string; request?: typeof fetch };
 
-async function call(ctx: DiscordCtx, method: string, path: string, body?: unknown): Promise<Response> {
+export async function discordRoleRequest(ctx: DiscordCtx, method: string, path: string, body?: unknown): Promise<Response> {
   const request = ctx.request ?? fetch;
   for (let attempt = 0; ; attempt++) {
     let response: Response;
@@ -83,7 +92,7 @@ async function call(ctx: DiscordCtx, method: string, path: string, body?: unknow
 
 /** Находит роль турнира (сохранённую или по названию) либо создаёт её. */
 export async function ensureTournamentRole(ctx: DiscordCtx, name: string, savedId: string | null): Promise<{ id: string; created: boolean }> {
-  const list = await call(ctx, "GET", `/guilds/${ctx.guildId}/roles`);
+  const list = await discordRoleRequest(ctx, "GET", `/guilds/${ctx.guildId}/roles`);
   if (!list.ok) throw new DiscordRoleError("discord_unavailable");
   const roles = (await list.json()) as { id: string; name: string; managed?: boolean }[];
   const saved = savedId ? roles.find((r) => r.id === savedId) : undefined;
@@ -91,7 +100,7 @@ export async function ensureTournamentRole(ctx: DiscordCtx, name: string, savedI
   const lower = name.toLowerCase();
   const byName = roles.find((r) => !r.managed && r.name.trim().toLowerCase() === lower);
   if (byName) return { id: byName.id, created: false };
-  const made = await call(ctx, "POST", `/guilds/${ctx.guildId}/roles`, { name, permissions: "0", mentionable: true });
+  const made = await discordRoleRequest(ctx, "POST", `/guilds/${ctx.guildId}/roles`, { name, permissions: "0", mentionable: true });
   if (!made.ok) throw new DiscordRoleError("discord_unavailable");
   const role = (await made.json()) as { id: string };
   return { id: role.id, created: true };
@@ -99,13 +108,13 @@ export async function ensureTournamentRole(ctx: DiscordCtx, name: string, savedI
 
 /** Выдаёт или снимает роль. "absent" — игрока нет на сервере. */
 export async function setMemberRole(ctx: DiscordCtx, discordId: string, roleId: string, on: boolean): Promise<"done" | "absent"> {
-  const response = await call(ctx, on ? "PUT" : "DELETE", `/guilds/${ctx.guildId}/members/${discordId}/roles/${roleId}`);
+  const response = await discordRoleRequest(ctx, on ? "PUT" : "DELETE", `/guilds/${ctx.guildId}/members/${discordId}/roles/${roleId}`);
   if (response.status === 404) return "absent";
   if (!response.ok) throw new DiscordRoleError("discord_unavailable");
   return "done";
 }
 
 export async function deleteRole(ctx: DiscordCtx, roleId: string): Promise<void> {
-  const response = await call(ctx, "DELETE", `/guilds/${ctx.guildId}/roles/${roleId}`);
+  const response = await discordRoleRequest(ctx, "DELETE", `/guilds/${ctx.guildId}/roles/${roleId}`);
   if (!response.ok && response.status !== 404) throw new DiscordRoleError("discord_unavailable");
 }

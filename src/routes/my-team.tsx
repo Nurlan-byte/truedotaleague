@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { NOINDEX } from "@/lib/seo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -26,7 +27,8 @@ import { myApplicationsQuery } from "@/lib/league-api";
 import { APPLICATION_LABEL, formatLeagueDate, rpcErrorText } from "@/lib/league";
 import { fileToLogoDataUrl, validateLogoFile } from "@/lib/image";
 import { effectiveRegulationQuery } from "@/lib/league-admin";
-import { removeDiscordPosts } from "@/lib/discord-notify.functions";
+import { removeDiscordPosts, syncDiscordTeamRole } from "@/lib/discord-notify.functions";
+import { roleSyncMessage } from "@/lib/discord-roles";
 import { refreshTeamRatings } from "@/lib/discord-rating.functions";
 import { loadErrorText, pickMyTeamId } from "@/lib/my-team";
 import { TeamDashboard, type DashTeam } from "@/components/team/TeamDashboard";
@@ -106,6 +108,7 @@ const invitesQuery = (userId: string | undefined) => ({
 function MyTeamPage() {
   const { user, loading } = useAuth();
   const qc = useQueryClient();
+  const syncRole = useServerFn(syncDiscordTeamRole);
   const teamQ = useQuery(myTeamQuery(user?.id));
   const team = teamQ.data;
   const invites = useQuery(invitesQuery(user?.id));
@@ -141,6 +144,19 @@ function MyTeamPage() {
   const rpc = async (fn: string, args: Record<string, unknown>) => {
     const { data, error } = await supabase.rpc(fn as never, args as never);
     if (error) throw new Error(`!${rpcErrorText(error)}`);
+    const changedTeamId = typeof args["p_team_id"] === "string" ? args["p_team_id"]
+      : fn === "accept_invite" ? invites.data?.find((i) => i.id === args["p_invite_id"])?.team_id : undefined;
+    const changed = ["rename_team", "transfer_team_owner", "set_member_slot", "accept_invite"].includes(fn)
+      || (fn === "manage_team" && ["leave", "remove"].includes(String(args["p_action"])));
+    if (changed && changedTeamId) {
+      try {
+        const result = await syncRole({ data: { teamId: changedTeamId } });
+        const message = roleSyncMessage(result);
+        if (message && message.level !== "success") toast[message.level](message.text);
+      } catch {
+        toast.warning("Изменения команды сохранены, но роль Discord не обновлена. Администратор может повторить обновление в турнире.");
+      }
+    }
     return data as unknown;
   };
 

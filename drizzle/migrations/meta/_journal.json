@@ -211,6 +211,20 @@
       "when": 1797593137361,
       "tag": "0029_discord_tournament_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797595103975,
+      "tag": "0030_discord_team_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797595338611,
+      "tag": "0031_restrict_discord_team_role_access",
+      "breakpoints": true
     }
   ]
 }

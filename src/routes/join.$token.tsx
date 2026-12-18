@@ -1,4 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { syncDiscordTeamRole } from "@/lib/discord-notify.functions";
+import { roleSyncMessage } from "@/lib/discord-roles";
+import { toast } from "sonner";
 import { NOINDEX } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -31,6 +35,7 @@ function JoinPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const syncRole = useServerFn(syncDiscordTeamRole);
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
 
@@ -57,6 +62,13 @@ function JoinPage() {
         setError(rpcErrorText(err));
         setJoining(false);
         return;
+      }
+      try {
+        const result = await syncRole({ data: { teamId: preview.data!.team_id } });
+        const message = roleSyncMessage(result);
+        if (message && message.level !== "success") toast[message.level](message.text);
+      } catch {
+        toast.warning("Вы вступили в команду, но роль Discord не обновлена. Администратор может повторить обновление в турнире.");
       }
       await qc.invalidateQueries({ queryKey: ["league"] });
       navigate({ to: "/my-team", replace: true });

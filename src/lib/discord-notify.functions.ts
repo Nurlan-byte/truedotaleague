@@ -42,6 +42,8 @@ export const notifyDiscord = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { syncTournamentRoles } = await import("@/lib/discord-roles.server");
     const roles = await syncTournamentRoles(supabaseAdmin, application.tournament_id);
+    const { syncTeamRoles } = await import("@/lib/discord-team-roles.server");
+    roles.teamRoles = [await syncTeamRoles(supabaseAdmin, application.team_id)];
     const { syncTournamentRoster } = await import("@/lib/discord-roster.server");
     await syncTournamentRoster(supabaseAdmin, application.tournament_id);
     return { ok: true, roles };
@@ -57,7 +59,13 @@ export const syncDiscordRoles = createServerFn({ method: "POST" })
     if (!staff) throw new Error("forbidden");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { syncTournamentRoles } = await import("@/lib/discord-roles.server");
-    return syncTournamentRoles(supabaseAdmin, data.tournamentId);
+    const roles = await syncTournamentRoles(supabaseAdmin, data.tournamentId);
+    const { syncTournamentTeamRoles } = await import("@/lib/discord-team-roles.server");
+    roles.teamRoles = await syncTournamentTeamRoles(supabaseAdmin, data.tournamentId);
+    const { syncTournamentRoster } = await import("@/lib/discord-roster.server");
+    try { await syncTournamentRoster(supabaseAdmin, data.tournamentId); }
+    catch { console.error("Discord roster after role sync failed"); }
+    return roles;
   });
 
 const removeInput = z.object({ teamId: z.string().uuid().optional(), applicationId: z.string().uuid().optional(), tournamentId: z.string().uuid().optional() });
@@ -78,6 +86,8 @@ export const removeDiscordPosts = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { syncTournamentRoles } = await import("@/lib/discord-roles.server");
       await syncTournamentRoles(supabaseAdmin, data.tournamentId);
+      const { syncTrackedTeamRoles } = await import("@/lib/discord-team-roles.server");
+      await syncTrackedTeamRoles(supabaseAdmin);
       const { syncTournamentRoster } = await import("@/lib/discord-roster.server");
       await syncTournamentRoster(supabaseAdmin, data.tournamentId);
       const { data: posts, error: postsError } = await supabaseAdmin.from("discord_posts").select("id, message_id").eq("tournament_id", data.tournamentId);
@@ -113,6 +123,8 @@ export const removeDiscordPosts = createServerFn({ method: "POST" })
       teamId = app?.team_id ?? undefined;
     }
     if (!teamId) return { removed: 0 };
+    const { syncTeamRoles } = await import("@/lib/discord-team-roles.server");
+    await syncTeamRoles(supabaseAdmin, teamId);
     const { data: posts } = await supabaseAdmin
       .from("discord_posts")
       .select("id, tournament_id, message_id")
@@ -142,4 +154,28 @@ export const removeDiscordPosts = createServerFn({ method: "POST" })
       }
     }
     return { removed };
+  });
+
+// Состав меняется после принятия заявки: синхронизируем только реальную команду,
+// разрешая также только что вышедшему игроку завершить снятие своей роли.
+export const syncDiscordTeamRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ teamId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: team, error: teamError } = await context.supabase.from("teams").select("owner_id").eq("id", data.teamId).maybeSingle();
+    if (teamError) throw teamError;
+    const { data: members, error: memberError } = await context.supabase.from("team_members").select("profile_id").eq("team_id", data.teamId);
+    if (memberError) throw memberError;
+    const { data: admin, error: adminError } = await context.supabase.rpc("is_admin", { _uid: context.userId });
+    if (adminError) throw adminError;
+    let allowed = !!admin || team?.owner_id === context.userId || (members ?? []).some((m) => m.profile_id === context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (!allowed) {
+      const { data: audit, error } = await supabaseAdmin.from("audit_log").select("id").eq("actor_id", context.userId).eq("entity", "teams").eq("entity_id", data.teamId).eq("action", "manage_team").eq("reason", "leave").gte("created_at", new Date(Date.now() - 300000).toISOString()).limit(1);
+      if (error) throw error;
+      allowed = !!audit?.length;
+    }
+    if (!allowed) throw new Error("forbidden");
+    const { syncTeamRoles } = await import("@/lib/discord-team-roles.server");
+    return syncTeamRoles(supabaseAdmin, data.teamId);
   });

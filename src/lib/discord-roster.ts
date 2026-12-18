@@ -1,4 +1,4 @@
-export type RosterTeam = { id: string; name: string; players: { name: string; rating: number | null; captain: boolean; position: number }[] };
+export type RosterTeam = { id: string; name: string; roleId?: string | null; players: { name: string; rating: number | null; captain: boolean; position: number }[] };
 
 /** Пользовательские названия не должны менять Markdown-разметку всего сообщения. */
 function discordText(value: string) {
@@ -19,8 +19,16 @@ export function rosterPayload(title: string, tournamentId: string, teams: Roster
   }
   const overflow = description.length > 5600 || chunks.length > 10 || blocks.some((b) => b.length > 3900);
   const descriptions = overflow ? [`Подтверждено команд: ${teams.length}. Полный список составов — в приложенном файле.`] : chunks.length ? chunks : [description];
+  let mentions = "";
+  for (const team of teams) {
+    if (!team.roleId || !/^\d+$/.test(team.roleId)) continue;
+    const next = `${mentions}${mentions ? " " : ""}<@&${team.roleId}>`;
+    if (next.length > 2000) break;
+    mentions = next;
+  }
   return {
     payload: {
+      content: mentions,
       username: "TrueDotaLeague", allowed_mentions: { parse: [] },
       embeds: descriptions.map((text, index) => ({
         ...(index === 0 ? { title: `Список команд ${title} ✅`.slice(0, 250), url: `https://truedotaleague.kz/tournaments/${tournamentId}` } : {}),
