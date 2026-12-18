@@ -98,7 +98,7 @@ export function DailyBoard({ draft, entries, isStaff, secrets, filter, onFilter 
             const body = (
               <>
                 <span className="min-w-0 text-left"><span className="block truncate font-bold">{e.nickname}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{positionLabel(e.pos)}{isStaff && e.player_id && discord.get(e.player_id) ? ` · ${discord.get(e.player_id)}` : ""}</span></span>
+                  <span className="block truncate text-xs text-muted-foreground">{positionLabel(e.positions)}{isStaff && e.player_id && discord.get(e.player_id) ? ` · ${discord.get(e.player_id)}` : ""}</span></span>
                 <span className="font-extrabold tabular-nums">{e.mmr.toLocaleString("ru-RU")}</span>
               </>
             );

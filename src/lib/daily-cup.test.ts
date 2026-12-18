@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  dailyError, exportCsv, exportDiscord, filterPool, parsePlayerList, playerStatus, remainingSeconds, teamMmr, turnTeam,
+  dailyError, exportCsv, exportDiscord, filterPool, parsePlayerList, playerStatus, positionLabel, remainingSeconds, teamMmr, turnTeam,
   type DailyDraft, type DailyEntry, type Team,
 } from "./daily-cup";
 
@@ -10,7 +10,7 @@ const draft = (over: Partial<DailyDraft> = {}): DailyDraft => ({
   paused_remaining: null, created_at: "", started_at: null, completed_at: null, ...over,
 });
 const entry = (id: string, team: Team | null, pick_no: number | null, over: Partial<DailyEntry> = {}): DailyEntry => ({
-  id, draft_id: "d", player_id: id, nickname: id, mmr: 1000, pos: null, team, is_captain: false, pick_no, picked_at: null, ...over,
+  id, draft_id: "d", player_id: id, nickname: id, mmr: 1000, pos: null, positions: [], team, is_captain: false, pick_no, picked_at: null, ...over,
 });
 const base = () => [entry("ca", "A", null, { is_captain: true }), entry("cb", "B", null, { is_captain: true }), ...Array.from({ length: 10 }, (_, i) => entry(`p${i}`, null, null))];
 
@@ -62,13 +62,14 @@ describe("daily cup timer", () => {
 
 describe("daily cup players", () => {
   it("parses a pasted list in any field order and skips the header", () => {
-    const { rows, errors } = parsePlayerList("Nickname,MMR,Position\nAxelo, 6500, 2, axelo#1, https://www.dotabuff.com/players/1\nKito;5;4200\n\nGuest");
+    const { rows, errors } = parsePlayerList("Nickname,MMR,Position\nAxelo, 6500, 4/3, axelo#1, https://www.dotabuff.com/players/1\nKito;5;4200\n\nGuest");
     expect(errors).toEqual([]);
     expect(rows).toEqual([
-      { nickname: "Axelo", discord: "axelo#1", mmr: 6500, pos: 2, dotabuff: "https://www.dotabuff.com/players/1", notes: "" },
-      { nickname: "Kito", discord: "", mmr: 4200, pos: 5, dotabuff: "", notes: "" },
-      { nickname: "Guest", discord: "", mmr: 0, pos: null, dotabuff: "", notes: "" },
+      { nickname: "Axelo", discord: "axelo#1", mmr: 6500, positions: [3, 4], dotabuff: "https://www.dotabuff.com/players/1", notes: "" },
+      { nickname: "Kito", discord: "", mmr: 4200, positions: [5], dotabuff: "", notes: "" },
+      { nickname: "Guest", discord: "", mmr: 0, positions: [], dotabuff: "", notes: "" },
     ]);
+    expect(positionLabel(rows[0]?.positions)).toBe("3/4 · Offlane / Soft Support");
   });
   it("reports duplicates, missing nicknames and impossible numbers instead of importing them", () => {
     const { rows, errors } = parsePlayerList("Axelo,6500\naxelo,5000\n,4000\nBig,99999");
@@ -76,9 +77,11 @@ describe("daily cup players", () => {
     expect(errors).toHaveLength(3);
   });
   it("filters by search, position and minimum MMR and sorts by MMR", () => {
-    const list = [{ nickname: "Low", mmr: 2000, pos: 1 }, { nickname: "Mid", mmr: 6500, pos: 2 }, { nickname: "High", mmr: 8000, pos: 2 }];
+    const list = [{ nickname: "Low", mmr: 2000, positions: [1] }, { nickname: "Mid", mmr: 6500, positions: [2] }, { nickname: "High", mmr: 8000, positions: [2] }, { nickname: "Flex", mmr: 7000, positions: [3, 4] }];
     expect(filterPool(list, { pos: 2 }).map((p) => p.nickname)).toEqual(["High", "Mid"]);
-    expect(filterPool(list, { min: 6000, sort: "mmr_asc" }).map((p) => p.nickname)).toEqual(["Mid", "High"]);
+    expect(filterPool(list, { pos: 3 }).map((p) => p.nickname)).toEqual(["Flex"]);
+    expect(filterPool(list, { pos: 4 }).map((p) => p.nickname)).toEqual(["Flex"]);
+    expect(filterPool(list, { min: 6000, sort: "mmr_asc" }).map((p) => p.nickname)).toEqual(["Mid", "Flex", "High"]);
     expect(filterPool(list, { q: "lo" }).map((p) => p.nickname)).toEqual(["Low"]);
   });
   it("shows captain, in team, available and inactive statuses", () => {
@@ -92,14 +95,15 @@ describe("daily cup players", () => {
 });
 
 describe("daily cup results", () => {
-  const entries = [entry("Cap_A", "A", null, { is_captain: true, mmr: 7000 }), entry("p,1", "A", 1, { mmr: 5000, pos: 3 }), entry("CapB", "B", null, { is_captain: true, mmr: 6000 })];
+  const entries = [entry("Cap_A", "A", null, { is_captain: true, mmr: 7000 }), entry("p,1", "A", 1, { mmr: 5000, pos: 3, positions: [3, 4] }), entry("CapB", "B", null, { is_captain: true, mmr: 6000 })];
   it("sums team MMR including the captain", () => {
     expect(teamMmr(entries, "A")).toBe(12000);
     expect(teamMmr(entries, "B")).toBe(6000);
   });
   it("exports CSV with quoting and a Discord post with escaped nicknames", () => {
-    expect(exportCsv(draft(), entries)).toContain('Team Cap_A,Player,1,"p,1",5000,3');
+    expect(exportCsv(draft(), entries)).toContain('Team Cap_A,Player,1,"p,1",5000,3/4');
     const post = exportDiscord(draft(), entries);
+    expect(post).toContain("pos 3/4");
     expect(post).toContain("Team Cap\\_A");
     expect(post).toContain("12000 MMR");
   });

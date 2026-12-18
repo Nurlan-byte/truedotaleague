@@ -2,7 +2,7 @@ import { Crown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
-  POSITIONS, pickHistory, teamAverage, teamMmr, teamName, teamRoster,
+  POSITIONS, pickHistory, positionLabel, teamAverage, teamMmr, teamName, teamRoster,
   type DailyEntry, type PoolFilter, type Team,
 } from "@/lib/daily-cup";
 
@@ -63,7 +63,7 @@ export function TeamPanel({ entries, team, size, active, large }: { entries: Dai
             </span>
             <span className="min-w-0">
               <span className={cn("block truncate font-bold", large && "text-lg")}>{e.nickname}</span>
-              <span className="block truncate text-xs text-muted-foreground">{e.is_captain ? "Капитан" : e.pos ? `${e.pos} · ${POSITIONS[e.pos]}` : "Игрок"}</span>
+              <span className="block truncate text-xs text-muted-foreground">{e.is_captain ? "Капитан" : e.positions.length ? positionLabel(e.positions) : "Игрок"}</span>
             </span>
             <span className="font-bold tabular-nums">{e.mmr.toLocaleString("ru-RU")}</span>
           </li>

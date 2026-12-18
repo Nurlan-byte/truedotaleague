@@ -31,7 +31,7 @@ function CaptainCard({ team, player }: { team: Team; player: DailyPlayer | undef
       {player ? (
         <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
           <span className={cn("grid size-12 place-items-center rounded-full bg-muted text-lg font-extrabold", teamText(team))} aria-hidden>{player.nickname.slice(0, 1).toUpperCase()}</span>
-          <span className="min-w-0"><span className="block truncate text-xl font-extrabold">{player.nickname}</span><span className="block text-sm text-muted-foreground">{player.mmr.toLocaleString("ru-RU")} MMR · {positionLabel(player.pos)}</span></span>
+          <span className="min-w-0"><span className="block truncate text-xl font-extrabold">{player.nickname}</span><span className="block text-sm text-muted-foreground">{player.mmr.toLocaleString("ru-RU")} MMR · {positionLabel(player.positions)}</span></span>
         </div>
       ) : <p className="mt-2 text-sm text-muted-foreground">Не выбран</p>}
     </div>
@@ -61,7 +61,7 @@ function CaptainsDialog({ open, onOpenChange, draft, players }: { open: boolean;
         <ul className="grid max-h-72 gap-2 overflow-y-auto">
           {pool.map((p) => (
             <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border px-3 py-2">
-              <span className="min-w-0"><span className="block truncate font-semibold">{p.nickname}</span><span className="block text-xs text-muted-foreground">{p.mmr.toLocaleString("ru-RU")} MMR · {positionLabel(p.pos)}</span></span>
+              <span className="min-w-0"><span className="block truncate font-semibold">{p.nickname}</span><span className="block text-xs text-muted-foreground">{p.mmr.toLocaleString("ru-RU")} MMR · {positionLabel(p.positions)}</span></span>
               <span className="flex gap-1">
                 <Button size="sm" variant={a === p.id ? "default" : "outline"} aria-pressed={a === p.id} aria-label={`${p.nickname} — капитан Team A`} onClick={() => choose("A", p.id)}>Team A</Button>
                 <Button size="sm" variant={b === p.id ? "default" : "outline"} aria-pressed={b === p.id} aria-label={`${p.nickname} — капитан Team B`} onClick={() => choose("B", p.id)}>Team B</Button>

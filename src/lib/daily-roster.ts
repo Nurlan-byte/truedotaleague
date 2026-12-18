@@ -1,7 +1,7 @@
-import { POSITIONS } from "./daily-cup";
+import { positionLabel } from "./daily-cup";
 import { discordText } from "./discord-roster";
 
-export type RosterPlayer = { nickname: string; mmr: number; pos: number | null; paid: boolean };
+export type RosterPlayer = { nickname: string; mmr: number; positions: number[]; paid: boolean };
 export const ROSTER_CHUNK = 1900;
 export const ROSTER_MAX_MESSAGES = 10;
 
@@ -12,7 +12,7 @@ export function dailyRosterMessages(players: RosterPlayer[]): string[] {
   if (!players.length) return [`${header}\n\nПока никого нет.`];
   const width = String(players.length).length;
   const lines = players.map((p, index) =>
-    `\`${String(index + 1).padStart(width, "0")}\` ${p.paid ? "✅" : "❌"} **${discordText(p.nickname)}** — \`${p.mmr} MMR\` · ${p.pos && POSITIONS[p.pos] ? POSITIONS[p.pos] : "любая позиция"}`);
+    `\`${String(index + 1).padStart(width, "0")}\` ${p.paid ? "✅" : "❌"} **${discordText(p.nickname)}** — \`${p.mmr} MMR\` · ${p.positions.length ? positionLabel(p.positions) : "любая позиция"}`);
   const chunks = [header];
   let shown = 0;
   for (const line of lines) {

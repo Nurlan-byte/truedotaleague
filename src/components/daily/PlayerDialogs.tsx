@@ -11,20 +11,24 @@ import { useDailyPlayerAction } from "@/hooks/use-daily-cup";
 import { dailyApi, type PlayerInput } from "@/lib/daily-cup-api";
 import { POSITIONS, parsePlayerList, searchDraftMembers, type DailyPlayer, type DailyPrivate, type DraftMember } from "@/lib/daily-cup";
 import { getDraftDiscordMembers } from "@/lib/draft-discord.functions";
-import { selectCls } from "./shared";
 
-const blank = { nickname: "", discord: "", mmr: "", dotabuff: "", pos: "", notes: "" };
+type PlayerForm = { nickname: string; discord: string; mmr: string; dotabuff: string; positions: number[]; notes: string };
+const blank: PlayerForm = { nickname: "", discord: "", mmr: "", dotabuff: "", positions: [], notes: "" };
 
 export function PlayerFormDialog({ open, onOpenChange, player, secret }: { open: boolean; onOpenChange: (open: boolean) => void; player: DailyPlayer | null; secret: DailyPrivate | undefined }) {
   const initial = player
-    ? { nickname: player.nickname, discord: secret?.discord_username ?? "", mmr: String(player.mmr), dotabuff: player.dotabuff_url, pos: player.pos ? String(player.pos) : "", notes: secret?.notes ?? "" }
+    ? { nickname: player.nickname, discord: secret?.discord_username ?? "", mmr: String(player.mmr), dotabuff: player.dotabuff_url, positions: [...player.positions], notes: secret?.notes ?? "" }
     : blank;
   const [form, setForm] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [key, setKey] = useState(player?.id ?? "new");
   if (open && key !== (player?.id ?? "new")) { setKey(player?.id ?? "new"); setForm(initial); setError(null); }
   const save = useDailyPlayerAction((input: PlayerInput) => dailyApi.savePlayer(input));
-  const set = (field: keyof typeof blank) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  const set = (field: Exclude<keyof PlayerForm, "positions">) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  const togglePosition = (position: number) => setForm((f) => ({
+    ...f,
+    positions: f.positions.includes(position) ? f.positions.filter((pos) => pos !== position) : [...f.positions, position].sort((a, b) => a - b),
+  }));
 
   const submit = (keepOpen: boolean) => {
     const nickname = form.nickname.trim();
@@ -34,7 +38,7 @@ export function PlayerFormDialog({ open, onOpenChange, player, secret }: { open:
     if (!Number.isInteger(mmr) || mmr < 0 || mmr > 20000) return setError("MMR — целое число от 0 до 20 000.");
     if (form.dotabuff.trim() && !/^https?:\/\//i.test(form.dotabuff.trim())) return setError("Ссылка Dotabuff должна начинаться с https://");
     setError(null);
-    save.mutate({ id: player?.id ?? null, nickname, discord: form.discord.trim(), mmr, dotabuff: form.dotabuff.trim(), pos: form.pos ? Number(form.pos) : null, notes: form.notes.trim() }, {
+    save.mutate({ id: player?.id ?? null, nickname, discord: form.discord.trim(), mmr, dotabuff: form.dotabuff.trim(), positions: form.positions, notes: form.notes.trim() }, {
       onSuccess: () => {
         toast.success(player ? "Игрок сохранён" : `${nickname} добавлен в общий список`);
         if (keepOpen) setForm(blank); else onOpenChange(false);
@@ -51,15 +55,18 @@ export function PlayerFormDialog({ open, onOpenChange, player, secret }: { open:
         </DialogHeader>
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); submit(!player); }}>
           <div className="grid gap-1.5"><Label htmlFor="dp-nick">Ник</Label><Input id="dp-nick" autoFocus maxLength={40} value={form.nickname} onChange={set("nickname")} /></div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid gap-1.5"><Label htmlFor="dp-mmr">MMR</Label><Input id="dp-mmr" type="number" inputMode="numeric" min={0} max={20000} value={form.mmr} onChange={set("mmr")} /></div>
-            <div className="grid gap-1.5"><Label htmlFor="dp-pos">Позиция</Label>
-              <select id="dp-pos" className={selectCls} value={form.pos} onChange={set("pos")}>
-                <option value="">Любая</option>
-                {Object.entries(POSITIONS).map(([pos, name]) => <option key={pos} value={pos}>{pos} · {name}</option>)}
-              </select>
+          <div className="grid gap-1.5"><Label htmlFor="dp-mmr">MMR</Label><Input id="dp-mmr" type="number" inputMode="numeric" min={0} max={20000} value={form.mmr} onChange={set("mmr")} /></div>
+          <fieldset className="grid gap-1.5">
+            <legend className="text-sm font-medium">Позиции (можно несколько)</legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {Object.entries(POSITIONS).map(([pos, name]) => {
+                const position = Number(pos);
+                const selected = form.positions.includes(position);
+                return <Button key={pos} type="button" variant={selected ? "default" : "outline"} aria-pressed={selected} className="h-auto min-h-10 px-2 text-xs" onClick={() => togglePosition(position)}>{pos} · {name}</Button>;
+              })}
             </div>
-          </div>
+            <p className="text-xs text-muted-foreground">Например, 3 и 4. Если ничего не выбрано — любая позиция.</p>
+          </fieldset>
           <div className="grid gap-1.5"><Label htmlFor="dp-discord">Discord-ник</Label><Input id="dp-discord" maxLength={40} value={form.discord} onChange={set("discord")} /></div>
           <div className="grid gap-1.5"><Label htmlFor="dp-dotabuff">Ссылка Dotabuff</Label><Input id="dp-dotabuff" type="url" maxLength={300} placeholder="https://www.dotabuff.com/players/…" value={form.dotabuff} onChange={set("dotabuff")} /></div>
           <div className="grid gap-1.5"><Label htmlFor="dp-notes">Заметки (необязательно)</Label><Textarea id="dp-notes" rows={2} maxLength={500} value={form.notes} onChange={set("notes")} /></div>
@@ -86,9 +93,9 @@ export function BulkImportDialog({ open, onOpenChange, existing }: { open: boole
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Добавить списком</DialogTitle>
-          <DialogDescription>Один игрок на строку: ник, MMR, позиция 1–5, Discord-ник, ссылка Dotabuff — через запятую, точку с запятой или из CSV. Обязателен только ник.</DialogDescription>
+          <DialogDescription>Один игрок на строку: ник, MMR, позиции 1–5, Discord-ник, ссылка Dotabuff — через запятую, точку с запятой или из CSV. Несколько позиций пишите через /, например 3/4. Обязателен только ник.</DialogDescription>
         </DialogHeader>
-        <Textarea aria-label="Список игроков" rows={9} placeholder={"Axelo, 6500, 2, axelo\nKito, 4200, 5"} value={text} onChange={(e) => setText(e.target.value)} />
+        <Textarea aria-label="Список игроков" rows={9} placeholder={"Axelo, 6500, 3/4, axelo\nKito, 4200, 5"} value={text} onChange={(e) => setText(e.target.value)} />
         <label className="text-sm text-muted-foreground">
           Или выберите CSV-файл: <input type="file" accept=".csv,.txt,text/csv,text/plain" className="mt-1 block text-sm" onChange={async (e) => { const file = e.target.files?.[0]; if (file) setText(await file.text()); }} />
         </label>
@@ -138,7 +145,7 @@ export function DiscordImportDialog({ open, onOpenChange, existing, secrets, onM
   const taken = useMemo(() => new Set([...secrets.map((s) => s.discord_username.toLocaleLowerCase()).filter(Boolean), ...existing.map((p) => p.nickname.toLocaleLowerCase())]), [secrets, existing]);
   const isTaken = (m: DraftMember) => taken.has(m.nick.toLocaleLowerCase()) || taken.has(m.name.toLocaleLowerCase());
   const shown = searchDraftMembers(members, q);
-  const add = useDailyPlayerAction((list: DraftMember[]) => dailyApi.importPlayers(list.map((m) => ({ nickname: m.name.slice(0, 40), discord: m.nick.slice(0, 40), mmr: m.rating ?? 0, dotabuff: "", pos: null, notes: "" }))));
+  const add = useDailyPlayerAction((list: DraftMember[]) => dailyApi.importPlayers(list.map((m) => ({ nickname: m.name.slice(0, 40), discord: m.nick.slice(0, 40), mmr: m.rating ?? 0, dotabuff: "", positions: [], notes: "" }))));
   const addList = (list: DraftMember[]) => {
     const fresh = list.filter((m) => !isTaken(m)).slice(0, 300);
     if (fresh.length) add.mutate(fresh, { onSuccess: () => toast.success(`Добавлено из Discord: ${fresh.length}`) });

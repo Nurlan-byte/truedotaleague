@@ -136,6 +136,7 @@ export type Database = {
           picked_at: string | null
           player_id: string | null
           pos: number | null
+          positions: number[]
           team: string | null
         }
         ComputedFields: never
@@ -149,6 +150,7 @@ export type Database = {
           picked_at?: string | null
           player_id?: string | null
           pos?: number | null
+          positions?: number[]
           team?: string | null
         }
         Update: {
@@ -161,6 +163,7 @@ export type Database = {
           picked_at?: string | null
           player_id?: string | null
           pos?: number | null
+          positions?: number[]
           team?: string | null
         }
         Relationships: [
@@ -272,6 +275,7 @@ export type Database = {
           notes: string
           paid: boolean
           pos: number | null
+          positions: number[]
           updated_at: string
         }
         ComputedFields: never
@@ -286,6 +290,7 @@ export type Database = {
           notes?: string
           paid?: boolean
           pos?: number | null
+          positions?: number[]
           updated_at?: string
         }
         Update: {
@@ -299,6 +304,7 @@ export type Database = {
           notes?: string
           paid?: boolean
           pos?: number | null
+          positions?: number[]
           updated_at?: string
         }
         Relationships: []
@@ -1625,6 +1631,22 @@ export type Database = {
           team: string
         }[]
       }
+      daily_public_entries_v2: {
+        Args: { p_draft: string }
+        Returns: {
+          draft_id: string
+          id: string
+          is_captain: boolean
+          mmr: number
+          nickname: string
+          pick_no: number
+          picked_at: string
+          player_id: string
+          pos: number
+          positions: number[]
+          team: string
+        }[]
+      }
       daily_public_players: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1635,6 +1657,19 @@ export type Database = {
           mmr: number
           nickname: string
           pos: number
+        }[]
+      }
+      daily_public_players_v2: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          created_at: string
+          dotabuff_url: string
+          id: string
+          mmr: number
+          nickname: string
+          pos: number
+          positions: number[]
         }[]
       }
       daily_require_staff: {
@@ -1651,6 +1686,18 @@ export type Database = {
           p_nickname: string
           p_notes: string
           p_pos: number
+        }
+        Returns: string
+      }
+      daily_save_player_positions: {
+        Args: {
+          p_discord: string
+          p_dotabuff: string
+          p_id: string
+          p_mmr: number
+          p_nickname: string
+          p_notes: string
+          p_positions: number[]
         }
         Returns: string
       }

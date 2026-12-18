@@ -88,7 +88,7 @@ function PlayersPage() {
                   {isStaff && (secret?.discord_username || secret?.notes) && <p className="truncate text-xs text-muted-foreground">{[secret.discord_username, secret.notes].filter(Boolean).join(" · ")}</p>}
                 </div>
                 <p className="text-right font-extrabold tabular-nums sm:text-left">{p.mmr.toLocaleString("ru-RU")}</p>
-                <p className="text-sm text-muted-foreground">{positionLabel(p.pos)}</p>
+                <p className="text-sm text-muted-foreground">{positionLabel(p.positions)}</p>
                 <p className="text-right sm:text-left"><span className={cn("inline-block rounded-full px-2.5 py-1 text-xs font-bold", badge[status])}>{PLAYER_STATUS_LABEL[status]}</span></p>
                 {isStaff && (
                   <div className="col-span-2 flex flex-wrap gap-1 sm:col-span-1 sm:justify-end">

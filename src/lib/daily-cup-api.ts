@@ -9,7 +9,7 @@ export const dailyPlayersQuery = () => queryOptions({
   queryFn: async (): Promise<DailyPlayer[]> => {
     const all: DailyPlayer[] = [];
     for (;;) {
-      const { data, error } = await supabase.rpc("daily_public_players").order("created_at").order("id").range(all.length, all.length + PAGE - 1);
+      const { data, error } = await supabase.rpc("daily_public_players_v2").order("created_at").order("id").range(all.length, all.length + PAGE - 1);
       if (error) throw error;
       all.push(...(data as DailyPlayer[]));
       if (!data.length || data.length < PAGE) return all;
@@ -42,7 +42,7 @@ export const dailyEntriesQuery = (draftId: string | undefined) => queryOptions({
   queryFn: async (): Promise<DailyEntry[]> => {
     const all: DailyEntry[] = [];
     for (;;) {
-      const { data, error } = await supabase.rpc("daily_public_entries", { p_draft: draftId! }).order("id").range(all.length, all.length + PAGE - 1);
+      const { data, error } = await supabase.rpc("daily_public_entries_v2", { p_draft: draftId! }).order("id").range(all.length, all.length + PAGE - 1);
       if (error) throw error;
       all.push(...(data as DailyEntry[]));
       if (!data.length || data.length < PAGE) return all;
@@ -70,10 +70,10 @@ async function run<T>(request: PromiseLike<{ data: T; error: unknown }>): Promis
 }
 const nullable = <T,>(value: T | null) => value as T;
 
-export type PlayerInput = { id: string | null; nickname: string; discord: string; mmr: number; dotabuff: string; pos: number | null; notes: string };
+export type PlayerInput = { id: string | null; nickname: string; discord: string; mmr: number; dotabuff: string; positions: number[]; notes: string };
 export const dailyApi = {
-  savePlayer: (p: PlayerInput) => run(supabase.rpc("daily_save_player", {
-    p_id: nullable(p.id), p_nickname: p.nickname, p_discord: p.discord, p_mmr: p.mmr, p_dotabuff: p.dotabuff, p_pos: nullable(p.pos), p_notes: p.notes,
+  savePlayer: (p: PlayerInput) => run(supabase.rpc("daily_save_player_positions", {
+    p_id: nullable(p.id), p_nickname: p.nickname, p_discord: p.discord, p_mmr: p.mmr, p_dotabuff: p.dotabuff, p_positions: p.positions, p_notes: p.notes,
   })),
   importPlayers: (rows: Omit<PlayerInput, "id">[]) => run(supabase.rpc("daily_import_players", { p_players: rows })),
   setActive: (id: string, active: boolean) => run(supabase.rpc("daily_set_player_active", { p_id: id, p_active: active })),

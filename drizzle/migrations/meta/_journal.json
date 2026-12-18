@@ -267,6 +267,13 @@
       "when": 1797603208196,
       "tag": "0037_daily_cup_fee_and_discord_list",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797606059398,
+      "tag": "0038_daily_cup_multiple_positions",
+      "breakpoints": true
     }
   ]
 }

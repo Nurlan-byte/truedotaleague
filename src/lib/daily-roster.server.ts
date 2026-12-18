@@ -40,7 +40,7 @@ export async function syncDailyRoster(): Promise<{ players: number }> {
   if (!saved) throw new Error("Список в Discord уже обновляется. Попробуйте через минуту.");
   const ids = [...saved];
   try {
-    const { data: players, error } = await supabaseAdmin.from("daily_players").select("nickname,mmr,pos,paid").eq("active", true).order("created_at").order("id").limit(1000);
+    const { data: players, error } = await supabaseAdmin.from("daily_players").select("nickname,mmr,positions,paid").eq("active", true).order("created_at").order("id").limit(1000);
     if (error) throw new Error("Не удалось прочитать список игроков.");
     const messages = dailyRosterMessages(players);
     for (const [index, content] of messages.entries()) {
