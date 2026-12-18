@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { Crown, Play, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -7,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { useDailyAction } from "@/hooks/use-daily-cup";
-import { dailyApi } from "@/lib/daily-cup-api";
+import { dailyApi, dailyPrivateQuery } from "@/lib/daily-cup-api";
 import { STATUS_LABEL, filterPool, positionLabel, type DailyDraft, type DailyPlayer, type Team } from "@/lib/daily-cup";
-import { PlayerFormDialog } from "./PlayerDialogs";
+import { DiscordImportDialog, PlayerFormDialog } from "./PlayerDialogs";
 import { selectCls, teamBorder, teamText } from "./shared";
 
 export function CreateDraft({ suggested }: { suggested: string }) {
@@ -83,6 +84,8 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 
 export function DailySetup({ draft, players, isStaff, completedCount }: { draft: DailyDraft; players: DailyPlayer[]; isStaff: boolean; completedCount: number }) {
   const [addOpen, setAddOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const secrets = useQuery(dailyPrivateQuery(isStaff));
   const [captainsOpen, setCaptainsOpen] = useState(false);
   const [settings, setSettings] = useState({ title: draft.title, pick_order: draft.pick_order as string, team_size: draft.team_size, pick_seconds: draft.pick_seconds, first_team: draft.first_team as string });
   const saveSettings = useDailyAction(() => dailyApi.updateDraft(draft.id, settings), "Настройки сохранены");
@@ -146,7 +149,8 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
               <div className="sm:col-span-2 lg:col-span-5"><Button type="submit" variant="secondary" disabled={!dirty || saveSettings.isPending}>{saveSettings.isPending ? "Сохраняем…" : "Сохранить настройки"}</Button></div>
             </form>
           </section>
-          <PlayerFormDialog open={addOpen} onOpenChange={setAddOpen} player={null} secret={undefined} />
+          <DiscordImportDialog open={addOpen} onOpenChange={setAddOpen} existing={players} secrets={secrets.data ?? []} onManual={() => setManualOpen(true)} />
+          <PlayerFormDialog open={manualOpen} onOpenChange={setManualOpen} player={null} secret={undefined} />
           <CaptainsDialog open={captainsOpen} onOpenChange={setCaptainsOpen} draft={draft} players={players} />
         </>
       )}

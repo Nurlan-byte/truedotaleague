@@ -59,9 +59,9 @@ function PlayersPage() {
         <h2 className="flex items-center gap-2 text-xl font-bold"><Users className="size-5 text-primary" /> Daily Cup — Registered Players · {all.length}</h2>
         {isStaff && (
           <div className="grid grid-cols-1 gap-2 sm:flex">
-            <Button onClick={() => setForm({ open: true, player: null })}><UserPlus /> Добавить игрока</Button>
+            <Button onClick={() => setDiscord(true)}><UserPlus /> Добавить игрока</Button>
+            <Button variant="outline" onClick={() => setForm({ open: true, player: null })}><Pencil /> Вручную</Button>
             <Button variant="outline" onClick={() => setBulk(true)}><FileUp /> Списком или CSV</Button>
-            <Button variant="outline" onClick={() => setDiscord(true)}>Из Discord</Button>
           </div>
         )}
       </div>
@@ -106,7 +106,7 @@ function PlayersPage() {
         <>
           <PlayerFormDialog open={form.open} onOpenChange={(open) => setForm((f) => ({ ...f, open }))} player={form.player} secret={form.player ? secretById.get(form.player.id) : undefined} />
           <BulkImportDialog open={bulk} onOpenChange={setBulk} existing={all} />
-          <DiscordImportDialog open={discord} onOpenChange={setDiscord} existing={all} secrets={secrets.data ?? []} />
+          <DiscordImportDialog open={discord} onOpenChange={setDiscord} existing={all} secrets={secrets.data ?? []} onManual={() => setForm({ open: true, player: null })} />
         </>
       )}
     </div>

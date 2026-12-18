@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -105,7 +105,7 @@ export function BulkImportDialog({ open, onOpenChange, existing }: { open: boole
   );
 }
 
-export function DiscordImportDialog({ open, onOpenChange, existing, secrets }: { open: boolean; onOpenChange: (open: boolean) => void; existing: DailyPlayer[]; secrets: DailyPrivate[] }) {
+export function DiscordImportDialog({ open, onOpenChange, existing, secrets, onManual }: { open: boolean; onOpenChange: (open: boolean) => void; existing: DailyPlayer[]; secrets: DailyPrivate[]; onManual: () => void }) {
   const [members, setMembers] = useState<DraftMember[]>([]);
   const [complete, setComplete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +128,13 @@ export function DiscordImportDialog({ open, onOpenChange, existing, secrets }: {
     },
     onError: (e) => setError(e instanceof Error ? e.message : "Не удалось загрузить Discord. Проверьте соединение и повторите попытку."),
   });
+  const started = useRef(false);
+  const startLoad = load.mutate;
+  useEffect(() => {
+    if (!open || started.current) return;
+    started.current = true;
+    startLoad();
+  }, [open, startLoad]);
   const taken = useMemo(() => new Set([...secrets.map((s) => s.discord_username.toLocaleLowerCase()).filter(Boolean), ...existing.map((p) => p.nickname.toLocaleLowerCase())]), [secrets, existing]);
   const isTaken = (m: DraftMember) => taken.has(m.nick.toLocaleLowerCase()) || taken.has(m.name.toLocaleLowerCase());
   const shown = searchDraftMembers(members, q);
@@ -140,15 +147,20 @@ export function DiscordImportDialog({ open, onOpenChange, existing, secrets }: {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Добавить из Discord</DialogTitle>
-          <DialogDescription>Все люди сервера TrueDotaLeague, даже без аккаунта на сайте. MMR берётся из роли Competitive Rating; без роли — 0.</DialogDescription>
+          <DialogTitle>Добавить игрока</DialogTitle>
+          <DialogDescription>Найдите человека на сервере TrueDotaLeague и добавьте его в общий список. MMR берётся из роли Competitive Rating; без роли — 0.</DialogDescription>
         </DialogHeader>
-        <Button variant="outline" disabled={load.isPending} onClick={() => load.mutate()}>{load.isPending ? `Загружаем… ${members.length}` : "Загрузить участников Discord"}</Button>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <Input aria-label="Поиск участников Discord" autoFocus placeholder="Поиск по имени или Discord-нику" value={q} onChange={(e) => setQ(e.target.value)} />
+        <p role="status" className="text-sm text-muted-foreground">{load.isPending ? `Загружаем участников Discord… ${members.length}` : complete ? `Участников на сервере: ${members.length}` : ""}</p>
+        {error && (
+          <div role="alert" className="grid gap-2 rounded-lg border border-destructive/40 p-3 text-sm">
+            <p className="text-destructive">{error}</p>
+            <Button variant="outline" size="sm" onClick={() => load.mutate()}>Загрузить ещё раз</Button>
+          </div>
+        )}
         {members.length > 0 && (
           <>
-            <Input aria-label="Поиск участников Discord" placeholder="Поиск по имени или Discord-нику" value={q} onChange={(e) => setQ(e.target.value)} />
-            <Button variant="secondary" disabled={!complete || add.isPending || !shown.some((m) => !isTaken(m))} onClick={() => addList(shown)}>Добавить найденных ({shown.filter((m) => !isTaken(m)).length})</Button>
+            {q.trim() && <Button variant="secondary" disabled={!complete || add.isPending || !shown.some((m) => !isTaken(m))} onClick={() => addList(shown)}>Добавить найденных ({shown.filter((m) => !isTaken(m)).length})</Button>}
             <ul className="grid max-h-72 gap-2 overflow-y-auto">
               {shown.slice(0, 200).map((m) => (
                 <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border px-3 py-2">
@@ -161,6 +173,10 @@ export function DiscordImportDialog({ open, onOpenChange, existing, secrets }: {
             {complete && !shown.length && <p className="text-sm text-muted-foreground">Никого не найдено. Попробуйте другой ник.</p>}
           </>
         )}
+        <DialogFooter className="gap-2 sm:justify-between">
+          <Button variant="ghost" onClick={() => { onOpenChange(false); onManual(); }}>Нет в Discord — добавить вручную</Button>
+          {complete && <Button variant="outline" disabled={load.isPending} onClick={() => load.mutate()}>Обновить список</Button>}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
