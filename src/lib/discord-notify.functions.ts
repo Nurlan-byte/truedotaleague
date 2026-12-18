@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { divisionOf } from "@/lib/divisions";
-import { roleSyncPending } from "@/lib/discord-roles";
+import { roleSyncPending, type RoleSyncResult } from "@/lib/discord-roles";
 
 const ROLE_SYNC_BUDGET_MS = 8000;
 
@@ -57,7 +57,7 @@ export const notifyDiscord = createServerFn({ method: "POST" })
 // Ручная сверка ролей турнира: для уже принятых команд и после изменения состава.
 export const syncDiscordRoles = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tournamentId: z.string().uuid() }).parse(d))
+  .inputValidator((d) => z.object({ tournamentId: z.string().uuid(), teamAfter: z.string().uuid().nullable().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: staff, error } = await context.supabase.rpc("is_staff_for", { _tournament_id: data.tournamentId, _uid: context.userId });
     if (error) throw error;
@@ -66,9 +66,11 @@ export const syncDiscordRoles = createServerFn({ method: "POST" })
     const { syncTournamentRoles } = await import("@/lib/discord-roles.server");
     // Discord выдаёт роли медленно; один запрос работает недолго, страница сама продолжает до конца.
     const deadline = Date.now() + ROLE_SYNC_BUDGET_MS;
-    const roles = await syncTournamentRoles(supabaseAdmin, data.tournamentId, deadline);
+    const roles: RoleSyncResult = data.teamAfter === undefined
+      ? await syncTournamentRoles(supabaseAdmin, data.tournamentId, deadline)
+      : { ok: true, roleName: null, added: 0, removed: 0, notOnServer: 0 };
     const { syncTournamentTeamRoles } = await import("@/lib/discord-team-roles.server");
-    roles.teamRoles = roles.error === "in_progress" ? [] : await syncTournamentTeamRoles(supabaseAdmin, data.tournamentId, deadline);
+    if (roles.error !== "in_progress") Object.assign(roles, await syncTournamentTeamRoles(supabaseAdmin, data.tournamentId, deadline, data.teamAfter));
     if (roleSyncPending(roles)) return roles;
     const { syncTournamentRoster } = await import("@/lib/discord-roster.server");
     try { await syncTournamentRoster(supabaseAdmin, data.tournamentId); }

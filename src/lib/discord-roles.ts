@@ -17,6 +17,8 @@ export type RoleSyncResult = {
   error?: RoleSyncError;
   /** Дополнительные роли команд, сверенные вместе с ролью кубка. */
   teamRoles?: RoleSyncResult[];
+  /** Последняя завершённая команда; null — этап команд ещё не начат. */
+  nextTeamAfter?: string | null;
   /** Роли сверены, но общий список команд в канале обновить не удалось. */
   rosterFailed?: boolean;
 };

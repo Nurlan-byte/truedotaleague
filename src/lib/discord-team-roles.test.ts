@@ -1,9 +1,36 @@
 import { describe, expect, it, vi } from "vitest";
-import { ensureTeamRole, teamRoleMembers, teamRoleName } from "./discord-team-roles";
-import { roleSyncMessage } from "./discord-roles";
+import { ensureTeamRole, teamRoleBatch, teamRoleMembers, teamRoleName } from "./discord-team-roles";
+import { mergeRoleSync, roleSyncMessage, roleSyncPending, type RoleSyncResult } from "./discord-roles";
 import { rosterPayload } from "./discord-roster";
 
 describe("team Discord roles", () => {
+  it("continues to all four teams across short requests without restarting completed teams", async () => {
+    const now = vi.spyOn(Date, "now");
+    let clock = 0;
+    now.mockImplementation(() => clock);
+    const sync = vi.fn(async (id: string): Promise<RoleSyncResult> => {
+      clock += 6;
+      return { ok: true, roleName: id, added: 5, removed: 0, notOnServer: 0 };
+    });
+    try {
+      const first = await teamRoleBatch(["d", "b", "a", "c"], sync, 8);
+      expect(first.nextTeamAfter).toBe("b");
+      const second = await teamRoleBatch(["d", "b", "a", "c"], sync, clock + 8, first.nextTeamAfter);
+      expect(second.nextTeamAfter).toBeUndefined();
+      expect(sync.mock.calls.map(([id]) => id)).toEqual(["a", "b", "c", "d"]);
+      const base = { ok: true, roleName: "Challenger Cup", added: 0, removed: 0, notOnServer: 0 };
+      const merged = mergeRoleSync({ ...base, ...first }, { ...base, ...second });
+      expect(roleSyncPending(merged)).toBe(false);
+      expect(merged.teamRoles).toHaveLength(4);
+    } finally { now.mockRestore(); }
+  });
+  it("retries an unfinished team rather than skipping it", async () => {
+    const sync = vi.fn(async (id: string): Promise<RoleSyncResult> => ({ ok: false, roleName: id, added: 2, removed: 0, notOnServer: 0, error: "in_progress" }));
+    const first = await teamRoleBatch(["a", "b"], sync);
+    expect(first.nextTeamAfter).toBeNull();
+    await teamRoleBatch(["a", "b"], sync, undefined, first.nextTeamAfter);
+    expect(sync.mock.calls.map(([id]) => id)).toEqual(["a", "a"]);
+  });
   it("combines tag and name as in the owner's screenshot", () => {
     expect(teamRoleName(" TDL  Esports ", "TDLESP")).toBe("[TDLESP] TDL Esports");
     expect(teamRoleName("x".repeat(100), "12345678")).toHaveLength(100);

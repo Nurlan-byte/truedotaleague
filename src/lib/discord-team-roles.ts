@@ -1,4 +1,25 @@
-import { DiscordRoleError, discordRoleRequest, type DiscordCtx } from "./discord-roles";
+import { DiscordRoleError, discordRoleRequest, pastDeadline, type DiscordCtx, type RoleSyncResult } from "./discord-roles";
+
+/** Продолжаем после завершённой команды, а не начинаем каждый короткий запрос заново. */
+export async function teamRoleBatch(
+  teamIds: readonly string[], sync: (id: string) => Promise<RoleSyncResult>,
+  deadline?: number, after: string | null = null,
+): Promise<{ teamRoles: RoleSyncResult[]; nextTeamAfter?: string | null }> {
+  const teamRoles: RoleSyncResult[] = [];
+  let completed = after;
+  for (const id of [...new Set(teamIds)].sort()) {
+    if (after && id <= after) continue;
+    if (pastDeadline({ deadline })) {
+      teamRoles.push({ ok: false, roleName: null, added: 0, removed: 0, notOnServer: 0, error: "in_progress" });
+      return { teamRoles, nextTeamAfter: completed };
+    }
+    const result = await sync(id);
+    teamRoles.push(result);
+    if (result.error === "in_progress") return { teamRoles, nextTeamAfter: completed };
+    completed = id;
+  }
+  return { teamRoles };
+}
 
 /** Сохраняем тег полностью даже у длинного названия команды. */
 export function teamRoleName(name: string, tag: string): string {

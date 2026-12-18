@@ -59,7 +59,8 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
     mutationFn: async () => {
       let total: RoleSyncResult | null = null;
       for (let round = 0; round < 20; round++) {
-        total = mergeRoleSync(total, await syncRoles({ data: { tournamentId: t.id } }));
+        const next = await syncRoles({ data: { tournamentId: t.id, ...(total?.nextTeamAfter === undefined ? {} : { teamAfter: total.nextTeamAfter }) } });
+        total = mergeRoleSync(total, next);
         if (!roleSyncPending(total)) break;
         // Пауза: Discord ограничивает частоту выдачи, а занятая роль команды освобождается не сразу.
         await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -313,6 +314,7 @@ type Snap = { name?: string; tag?: string; logo_url?: string | null; members?: {
 function StaffApplications({ tournamentId, isAdmin, userId }: { tournamentId: string; isAdmin: boolean; userId: string }) {
   const qc = useQueryClient();
   const notify = useServerFn(notifyDiscord);
+  const syncRoles = useServerFn(syncDiscordRoles);
   const { ask, dialog } = useReasonDialog();
   const { data = [], isLoading } = useQuery(tournamentApplicationsQuery(tournamentId));
   const decide = async (id: string, accept: boolean) => {
@@ -323,7 +325,16 @@ function StaffApplications({ tournamentId, isAdmin, userId }: { tournamentId: st
     }
     const { error } = await supabase.rpc("decide_application", { p_id: id, p_accept: accept, p_reason: reason || undefined });
     if (error) return toast.error(rpcErrorText(error));
-    if (accept) notify({ data: { kind: "application_accepted", applicationId: id } }).then((r) => { if (r.roles) showRoleSync(r.roles, true); }).catch(() => {
+    if (accept) notify({ data: { kind: "application_accepted", applicationId: id } }).then(async (r) => {
+      if (!r.roles) return;
+      let total = r.roles;
+      for (let round = 0; round < 20 && roleSyncPending(total); round++) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const next = await syncRoles({ data: { tournamentId, ...(total.nextTeamAfter === undefined ? {} : { teamAfter: total.nextTeamAfter }) } });
+        total = mergeRoleSync(total, next);
+      }
+      showRoleSync(total, true);
+    }).catch(() => {
       toast.warning("Заявка принята, но обновление Discord не подтверждено. Нажмите «Обновить роли Discord» в управлении турниром.");
     });
     if (!accept) removeDiscordPosts({ data: { applicationId: id } }).catch(() => {});

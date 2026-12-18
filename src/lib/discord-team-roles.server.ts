@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { DISCORD_GUILD_ID } from "./discord.server";
-import { DiscordRoleError, diffGrants, pastDeadline, setMemberRole, type RoleSyncResult, type DiscordCtx } from "./discord-roles";
-import { ensureTeamRole, teamRoleMembers, teamRoleName } from "./discord-team-roles";
+import { DiscordRoleError, diffGrants, setMemberRole, type RoleSyncResult, type DiscordCtx } from "./discord-roles";
+import { ensureTeamRole, teamRoleBatch, teamRoleMembers, teamRoleName } from "./discord-team-roles";
 
 type Client = SupabaseClient<Database>;
 
@@ -83,19 +83,10 @@ export async function syncTeamRoles(sb: Client, teamId: string, deadline?: numbe
   }
 }
 
-export async function syncTournamentTeamRoles(sb: Client, tournamentId: string, deadline?: number): Promise<RoleSyncResult[]> {
+export async function syncTournamentTeamRoles(sb: Client, tournamentId: string, deadline?: number, after: string | null = null): Promise<{ teamRoles: RoleSyncResult[]; nextTeamAfter?: string | null }> {
   const { data: apps, error } = await sb.from("applications").select("team_id").eq("tournament_id", tournamentId);
-  if (error) return [{ ok: false, roleName: null, added: 0, removed: 0, notOnServer: 0, error: "discord_unavailable" }];
-  const results: RoleSyncResult[] = [];
-  for (const id of new Set((apps ?? []).map((a) => a.team_id))) {
-    // Время запроса вышло — остальные команды обработает следующий вызов.
-    if (pastDeadline({ ...(deadline === undefined ? {} : { deadline }) })) {
-      results.push({ ok: false, roleName: null, added: 0, removed: 0, notOnServer: 0, error: "in_progress" });
-      break;
-    }
-    results.push(await syncTeamRoles(sb, id, deadline));
-  }
-  return results;
+  if (error) return { teamRoles: [{ ok: false, roleName: null, added: 0, removed: 0, notOnServer: 0, error: "discord_unavailable" }] };
+  return teamRoleBatch((apps ?? []).map((a) => a.team_id), (id) => syncTeamRoles(sb, id, deadline), deadline, after);
 }
 
 /** Удаление турнира: проверяем только ранее отслеживаемые роли, порциями. */
