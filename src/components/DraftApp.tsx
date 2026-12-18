@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getRouteApi } from "@tanstack/react-router";
+import { DraftDiscordPlayers } from "./DraftDiscordPlayers";
+import { searchDraftMembers } from "@/lib/draft-directory";
 import {
   type Captain, type DraftState, type Player, ORG, TEAM_COLORS, availablePlayers, currentTurn, initialState,
   parseBulk, pick, resultsCsv, resultsText, rosterOf, skip, slotsPerTeam, uid, undo, validate,
@@ -146,6 +149,9 @@ type SP = { s: DraftState; setS: React.Dispatch<React.SetStateAction<DraftState>
 
 /* ---------------- SETUP ---------------- */
 function Setup({ s, setS }: SP) {
+  const route = getRouteApi("/draft");
+  const { playerSearch = "" } = route.useSearch();
+  const navigate = route.useNavigate();
   const [pName, setPName] = useState(""); const [pNick, setPNick] = useState(""); const [pRating, setPRating] = useState("");
   const [bulk, setBulk] = useState("");
   const [cName, setCName] = useState(""); const [cNick, setCNick] = useState(""); const [cTeam, setCTeam] = useState("");
@@ -182,11 +188,12 @@ function Setup({ s, setS }: SP) {
   return (
     <div className="space-y-4">
     <SitePlayers s={s} setS={setS} />
-    <div className="grid gap-4 2xl:grid-cols-[1fr_1fr_360px]">
+    <DraftDiscordPlayers s={s} setS={setS} />
+    <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_360px]">
       {/* Captains */}
       <section className="panel p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="whitespace-nowrap text-xl font-bold">Капитаны · порядок <span className="text-primary">{s.captains.length}</span></h2>
+        <div className="mb-3 grid gap-2 sm:flex sm:items-center sm:justify-between">
+          <h2 className="min-w-0 text-xl font-bold">Капитаны · порядок <span className="text-primary">{s.captains.length}</span></h2>
           <button className="btn" onClick={shuffle} disabled={s.captains.length < 2}>Перемешать</button>
         </div>
         <div className="grid gap-2 sm:grid-cols-3">
@@ -236,8 +243,9 @@ function Setup({ s, setS }: SP) {
             Добавить {parseBulk(bulk).length || ""} игроков
           </button>
         </details>
+        <input className="field mt-3 w-full" aria-label="Поиск в списке драфта" placeholder="Поиск добавленного игрока" value={playerSearch} onChange={(e) => void navigate({ search: (prev) => ({ ...prev, playerSearch: e.target.value || undefined }), replace: true })} />
         <ul className="mt-3 max-h-[440px] space-y-1 overflow-y-auto pr-1">
-          {s.players.map((pl, i) => (
+          {searchDraftMembers(s.players, playerSearch).map((pl, i) => (
             <li key={pl.id} className="grid grid-cols-[24px_minmax(0,2fr)_minmax(0,1fr)_60px_20px] items-center gap-1.5">
               <span className="text-right text-xs text-muted-foreground">{i + 1}</span>
               <input className="field py-1" value={pl.name} onChange={(e) => updP(pl.id, { name: e.target.value })} />
@@ -579,13 +587,28 @@ type SiteProfile = { id: string; nickname: string; avatar_url: string | null; co
 function SitePlayers({ s, setS }: SP) {
   const [list, setList] = useState<SiteProfile[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [q, setQ] = useState("");
-  const load = () => {
+  const [loading, setLoading] = useState(false);
+  const route = getRouteApi("/draft");
+  const { siteSearch: q = "" } = route.useSearch();
+  const navigate = route.useNavigate();
+  const load = async () => {
     setErr(null);
-    supabase.from("profiles").select("id,nickname,avatar_url,competitive_rating,mmr").order("nickname").limit(2000)
-      .then(({ data, error }) => { if (error) setErr("Не удалось загрузить игроков сайта"); else setList((data ?? []) as SiteProfile[]); });
+    setLoading(true);
+    try {
+      const profiles: SiteProfile[] = [];
+      let offset = 0;
+      while (true) {
+        const { data, error } = await supabase.from("profiles").select("id,nickname,avatar_url,competitive_rating,mmr").order("nickname").order("id").range(offset, offset + 199);
+        if (error) throw error;
+        if (!data?.length) break;
+        profiles.push(...data);
+        offset += data.length;
+      }
+      setList(profiles);
+    } catch { setErr("Не удалось загрузить игроков сайта. Нажмите «Обновить»."); }
+    finally { setLoading(false); }
   };
-  useEffect(load, []);
+  useEffect(() => { void load(); }, []);
   const pid = (id: string) => `site:${id}`;
   const inPlayers = new Set(s.players.map((p) => p.id));
   const inCaps = new Set(s.captains.map((c) => c.id));
@@ -608,12 +631,12 @@ function SitePlayers({ s, setS }: SP) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-bold">Игроки сайта <span className="text-primary">{list?.length ?? "…"}</span></h2>
         <div className="flex gap-2">
-          <button className="btn" onClick={load}>Обновить</button>
-          <button className="btn btn-primary" onClick={addAll} disabled={!shown.length}>Добавить всех найденных</button>
+          <button className="btn" onClick={() => void load()} disabled={loading}>{loading ? "Загружаем игроков…" : "Обновить"}</button>
+          <button className="btn btn-primary" onClick={addAll} disabled={loading || !!err || !shown.length}>Добавить всех найденных</button>
         </div>
       </div>
       <p className="mb-2 text-xs text-muted-foreground">Выберите капитанов (👑) и добавьте игроков в пул драфта (+). Рейтинг берётся из Competitive Rating.</p>
-      <input className="field" placeholder="Поиск по нику" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="field" aria-label="Поиск игроков сайта" placeholder="Поиск по нику" value={q} onChange={(e) => void navigate({ search: (prev) => ({ ...prev, siteSearch: e.target.value || undefined }), replace: true })} />
       {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
       <ul className="mt-3 grid max-h-[360px] gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((p) => {
