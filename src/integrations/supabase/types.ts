@@ -1171,6 +1171,10 @@ export type Database = {
         Args: { p_expected_version: number; p_id: string }
         Returns: undefined
       }
+      amateur_player_rating_exceeded: {
+        Args: { p_ratings: number[]; p_title: string }
+        Returns: boolean
+      }
       archive_team_internal: { Args: { p_team_id: string }; Returns: boolean }
       assign_moderator: {
         Args: { p_tournament_id: string; p_user_id: string }

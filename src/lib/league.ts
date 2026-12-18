@@ -178,6 +178,7 @@ const ERRORS: Record<string, string> = {
   not_team_captain: "Подать заявку может только владелец или капитан команды",
   regulation_not_acknowledged: "Нужно ознакомиться с опубликованным регламентом",
   tournament_full: "Свободных мест больше нет",
+  amateur_player_rating_limit: "В Amateur Cup допускаются игроки с Competitive Rating не выше 3 500. Проверьте рейтинг основной пятёрки.",
   competitive_rating_required:
     "У всех 5 основных игроков должна быть роль Competitive Rating в Discord. Получите роль и войдите на сайт через Discord заново.",
   deadline_passed: "Турнир уже начался — сняться нельзя",

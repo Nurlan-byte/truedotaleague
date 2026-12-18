@@ -46,14 +46,15 @@ describe("loadErrorText", () => {
 import { LEAGUE_RULES, leagueStatus } from "./my-team";
 describe("leagueStatus", () => {
   const [amateur, challenger, freedom] = LEAGUE_RULES;
-  it("amateur allows 16500 total with players at most 4500", () => {
-    expect(leagueStatus(amateur, [4500, 4500, 4500, 2000, 1000])).toBe("ok");
+  it("amateur allows 16500 total with players at most 3500", () => {
+    expect(leagueStatus(amateur, [3500, 3500, 3500, 3500, 2500])).toBe("ok");
   });
   it("amateur rejects a team over 16500", () => {
-    expect(leagueStatus(amateur, [4000, 4000, 4000, 4000, 1000])).toBe("team_limit");
+    expect(leagueStatus(amateur, [3500, 3500, 3500, 3500, 2501])).toBe("team_limit");
   });
-  it("amateur rejects a player over 4500", () => {
-    expect(leagueStatus(amateur, [4600, 1000, 1000, 1000, 1000])).toBe("player_limit");
+  it("amateur rejects a player over 3500 even with a low team total", () => {
+    expect(leagueStatus(amateur, [3501, 1000, 1000, 1000, 1000])).toBe("player_limit");
+    expect(leagueStatus(amateur, [4500, 1000, 1000, 1000, 1000])).toBe("player_limit");
   });
   it("challenger limit is 26500", () => {
     expect(leagueStatus(challenger, [6000, 6000, 6000, 6000, 3000])).toBe("team_limit");

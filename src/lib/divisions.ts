@@ -6,7 +6,7 @@ export const DIVISIONS: { id: Division; name: string; tagline: string; teamMmr: 
     name: "Amateur Cup",
     tagline: "Для начинающих и любителей",
     teamMmr: 16500,
-    points: ["До 16 500 MMR на команду", "Максимум 4 500 MMR на игрока", "Контроль смурфов", "Соревновательные матчи"],
+    points: ["До 16 500 MMR на команду", "Максимум 3 500 MMR на игрока", "Контроль смурфов", "Соревновательные матчи"],
   },
   {
     id: "rising",
