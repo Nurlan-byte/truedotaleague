@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { DISCORD_GUILD_ID } from "./discord.server";
 import {
-  DiscordRoleError, deleteRole, diffGrants, ensureTournamentRole, setMemberRole, tournamentRoleName,
+  DiscordRoleError, diffGrants, ensureTournamentRole, setMemberRole, tournamentRoleName,
   type DiscordCtx, type RoleSyncResult,
 } from "./discord-roles";
 
@@ -49,19 +49,30 @@ export async function syncTournamentRoles(sb: Client, tournamentId: string): Pro
     if (!token) return { ...result, ok: false, error: "not_configured" };
     const ctx: DiscordCtx = { token, guildId: DISCORD_GUILD_ID };
 
+    // Роль общая для всех сезонов кубка: в Discord снимаем её, только если игрок не получил её за другой турнир.
+    const keptElsewhere = async (discordId: string, roleId: string) => {
+      const { count, error } = await sb.from("discord_role_grants").select("tournament_id", { count: "exact", head: true })
+        .eq("discord_id", discordId).eq("role_id", roleId).neq("tournament_id", tournamentId);
+      if (error) throw error;
+      return (count ?? 0) > 0;
+    };
+    const revoke = async (discordId: string, roleId: string) => {
+      if (!(await keptElsewhere(discordId, roleId))) await setMemberRole(ctx, discordId, roleId, false);
+      const { error } = await sb.from("discord_role_grants").delete().eq("tournament_id", tournamentId).eq("discord_id", discordId);
+      if (error) throw error;
+    };
+
     if (!tournament) {
-      // Турнир удалён полностью: роль, созданную ботом, убираем; чужую — только снимаем с игроков.
-      if (saved?.created_by_bot) await deleteRole(ctx, saved.role_id);
-      else for (const g of grants ?? []) await setMemberRole(ctx, g.discord_id, g.role_id, false);
-      const { error: e1 } = await sb.from("discord_role_grants").delete().eq("tournament_id", tournamentId);
-      if (e1) throw e1;
-      const { error: e2 } = await sb.from("discord_tournament_roles").delete().eq("tournament_id", tournamentId);
-      if (e2) throw e2;
+      // Турнир удалён полностью: общую роль кубка не удаляем, только снимаем её с игроков этого турнира.
+      for (const g of grants ?? []) await revoke(g.discord_id, g.role_id);
+      const { error } = await sb.from("discord_tournament_roles").delete().eq("tournament_id", tournamentId);
+      if (error) throw error;
       return { ...result, removed: granted.length };
     }
 
     const name = tournamentRoleName(tournament.title);
-    const role = await ensureTournamentRole(ctx, name, saved?.role_id ?? null);
+    // Сменилось правило названия — сохранённая роль больше не подходит, ищем роль с новым названием.
+    const role = await ensureTournamentRole(ctx, name, saved?.role_name === name ? saved.role_id : null);
     result.roleName = name;
     if (!saved || saved.role_id !== role.id) {
       const { error } = await sb.from("discord_tournament_roles").upsert({
@@ -71,7 +82,8 @@ export async function syncTournamentRoles(sb: Client, tournamentId: string): Pro
       if (error) throw error;
     }
 
-    // Роль пересоздана — прежние выдачи недействительны, выдаём заново.
+    // Выдачи другой (старой или пересозданной) роли снимаем, затем выдаём актуальную заново.
+    for (const g of (grants ?? []).filter((g) => g.role_id !== role.id)) await revoke(g.discord_id, g.role_id);
     const valid = (grants ?? []).filter((g) => g.role_id === role.id).map((g) => g.discord_id);
     const { add, remove } = diffGrants(desired, valid);
     for (const id of add) {
@@ -81,9 +93,7 @@ export async function syncTournamentRoles(sb: Client, tournamentId: string): Pro
       result.added++;
     }
     for (const id of remove) {
-      await setMemberRole(ctx, id, role.id, false);
-      const { error } = await sb.from("discord_role_grants").delete().eq("tournament_id", tournamentId).eq("discord_id", id);
-      if (error) throw error;
+      await revoke(id, role.id);
       result.removed++;
     }
     return result;

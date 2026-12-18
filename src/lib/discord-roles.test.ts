@@ -4,8 +4,14 @@ import { DiscordRoleError, diffGrants, ensureTournamentRole, roleSyncMessage, se
 const ctx = (request: typeof fetch) => ({ token: "t", guildId: "g", request });
 
 describe("tournament role in Discord", () => {
-  it("is named after the tournament", () => {
-    expect(tournamentRoleName("  TDL Challenger   Cup 9 ")).toBe("TDL Challenger Cup 9");
+  it("is one shared role per cup for every season", () => {
+    expect(tournamentRoleName("TDL Challenger Cup 9")).toBe("Challenger Cup");
+    expect(tournamentRoleName("Challenger Cup #10")).toBe("Challenger Cup");
+    expect(tournamentRoleName("Amateur Cup 3")).toBe("Amateur Cup");
+    expect(tournamentRoleName("Rising Cup #1")).toBe("Rising Cup");
+  });
+  it("falls back to the tournament title outside the cups", () => {
+    expect(tournamentRoleName("  Шоу   матч ")).toBe("Шоу матч");
   });
   it("gives the role to accepted players and takes it from withdrawn ones", () => {
     expect(diffGrants(["a", "b", "c"], ["b", "x"])).toEqual({ add: ["a", "c"], remove: ["x"] });

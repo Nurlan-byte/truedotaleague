@@ -1,6 +1,8 @@
 // Роль турнира в Discord: игроки принятых команд получают её, при снятии заявки — теряют.
 // Здесь только правила и запросы к Discord; чтение базы — в discord-roles.server.ts.
 
+import { DIVISIONS, divisionOf } from "./divisions";
+
 export const DISCORD_API = "https://discord.com/api/v10";
 
 export type RoleSyncError = "not_configured" | "missing_permission" | "discord_unavailable";
@@ -20,9 +22,14 @@ export class DiscordRoleError extends Error {
   }
 }
 
-/** Роль называется так же, как турнир (Discord допускает до 100 символов). */
+/**
+ * Одна общая роль на кубок для всех его сезонов: «Challenger Cup», «Amateur Cup»…
+ * Турнир вне кубков получает роль по своему названию (Discord допускает до 100 символов).
+ */
 export function tournamentRoleName(title: string): string {
-  return title.trim().replace(/\s+/g, " ").slice(0, 100);
+  const division = divisionOf(title);
+  const cup = division ? DIVISIONS.find((d) => d.id === division)?.name : undefined;
+  return (cup ?? title).trim().replace(/\s+/g, " ").slice(0, 100);
 }
 
 /** Кому выдать и у кого снять роль, чтобы она была ровно у игроков принятых команд. */
