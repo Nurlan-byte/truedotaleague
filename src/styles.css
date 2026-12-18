@@ -104,6 +104,12 @@
   --navy-foreground: oklch(0.98 0.01 240);
   --sky: oklch(0.78 0.11 230);
   --gradient-hero: linear-gradient(135deg, oklch(0.24 0.07 260) 0%, oklch(0.36 0.12 252) 55%, oklch(0.55 0.15 238) 100%);
+  --draft-backdrop-fade: linear-gradient(180deg,
+    oklch(0.975 0.003 260 / 0.94) 0%,
+    oklch(0.975 0.003 260 / 0.74) 30%,
+    oklch(0.975 0.003 260 / 0.62) 55%,
+    oklch(0.975 0.003 260 / 0.88) 82%,
+    var(--color-background) 100%);
   --shadow-card: 0 1px 2px oklch(0.2 0.03 260 / 0.06), 0 12px 32px -16px oklch(0.25 0.05 260 / 0.22);
   --shadow-glow: 0 0 0 1px oklch(0.56 0.2 258 / 0.3), 0 14px 32px -14px oklch(0.56 0.2 258 / 0.55);
 }
@@ -137,6 +143,12 @@
   --sidebar-ring: oklch(0.7 0.14 235);
   --sky-overlay: radial-gradient(60rem 40rem at 85% -10%, oklch(0.6 0.15 240 / 0.22), transparent 60%),
     radial-gradient(50rem 35rem at -10% 10%, oklch(0.5 0.15 270 / 0.18), transparent 60%);
+  --draft-backdrop-fade: linear-gradient(180deg,
+    oklch(0.16 0.03 260 / 0.88) 0%,
+    oklch(0.16 0.03 260 / 0.56) 35%,
+    oklch(0.16 0.03 260 / 0.5) 60%,
+    oklch(0.16 0.03 260 / 0.86) 85%,
+    var(--color-background) 100%);
   --shadow-panel: 0 20px 40px -24px oklch(0 0 0 / 0.6);
   --shadow-card: 0 12px 32px -16px oklch(0 0 0 / 0.6);
   color-scheme: dark;
@@ -221,6 +233,31 @@
 
 @utility bg-hero {
   background-image: var(--gradient-hero);
+}
+
+/* Фон раздела драфта: картинка-арт сверху полосы, поверх неё — затемнение в цвет страницы. */
+@utility draft-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: clamp(18rem, 52vh, 32rem);
+    background-image: var(--draft-art);
+    background-size: cover;
+    background-position: center 28%;
+    background-repeat: no-repeat;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: clamp(18rem, 52vh, 32rem);
+    background-image: var(--draft-backdrop-fade);
+  }
 }
 
 @utility glow {

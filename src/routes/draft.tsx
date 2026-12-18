@@ -1,4 +1,6 @@
+import type { CSSProperties } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import draftBg from "@/assets/daily-cup-bg.png.asset.json";
 import { seoUrl } from "@/lib/seo";
 import { useDailyRealtime } from "@/hooks/use-daily-cup";
 
@@ -40,19 +42,22 @@ const tabs = [
 function DraftLayout() {
   useDailyRealtime();
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
-      <p className="label-xs">TrueDotaLeague</p>
-      <h1 className="text-3xl text-foreground sm:text-4xl">Daily Cup Draft</h1>
-      <nav aria-label="Разделы драфта" className="mt-4 flex gap-1 overflow-x-auto rounded-full bg-muted p-1 sm:w-fit">
-        {tabs.map((tab) => (
-          <Link key={tab.to} to={tab.to} activeOptions={{ exact: tab.exact, includeSearch: false }}
-            className="rounded-full px-4 py-2 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
-            activeProps={{ className: "bg-background text-foreground shadow-xs" }}>
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
-      <div className="mt-6"><Outlet /></div>
+    <div className="relative">
+      <div aria-hidden className="draft-backdrop" style={{ "--draft-art": `url("${draftBg.url}")` } as CSSProperties} />
+      <div className="relative z-10 mx-auto max-w-7xl px-4 py-8 lg:px-8">
+        <p className="label-xs">TrueDotaLeague</p>
+        <h1 className="text-3xl text-foreground sm:text-4xl">Daily Cup Draft</h1>
+        <nav aria-label="Разделы драфта" className="mt-4 flex gap-1 overflow-x-auto rounded-full bg-muted p-1 sm:w-fit">
+          {tabs.map((tab) => (
+            <Link key={tab.to} to={tab.to} activeOptions={{ exact: tab.exact, includeSearch: false }}
+              className="rounded-full px-4 py-2 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
+              activeProps={{ className: "bg-background text-foreground shadow-xs" }}>
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-6"><Outlet /></div>
+      </div>
     </div>
   );
 }
