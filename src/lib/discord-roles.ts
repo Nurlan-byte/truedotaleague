@@ -17,6 +17,8 @@ export type RoleSyncResult = {
   error?: RoleSyncError;
   /** Дополнительные роли команд, сверенные вместе с ролью кубка. */
   teamRoles?: RoleSyncResult[];
+  /** Роли сверены, но общий список команд в канале обновить не удалось. */
+  rosterFailed?: boolean;
 };
 
 export class DiscordRoleError extends Error {
@@ -42,8 +44,17 @@ export function diffGrants(desired: readonly string[], granted: readonly string[
   return { add: [...want].filter((id) => !have.has(id)), remove: [...have].filter((id) => !want.has(id)) };
 }
 
-export function roleSyncMessage(result: RoleSyncResult): { level: "warning" | "info" | "success"; text: string } | null {
+/** audience: у игрока нет кнопки «Обновить роли Discord», ему подсказываем обратиться к администратору. */
+export function roleSyncMessage(result: RoleSyncResult, audience: "staff" | "player" = "staff"): { level: "warning" | "info" | "success"; text: string } | null {
+  if (roleSyncPending(result))
+    return {
+      level: "warning",
+      text: audience === "staff"
+        ? "Роли в Discord обновлены не до конца: Discord отвечает медленно. Нажмите «Обновить роли Discord» ещё раз, чтобы продолжить."
+        : "Изменения сохранены, роль в Discord ещё обновляется. Если она не появится, попросите администратора обновить роли в турнире.",
+    };
   const messages = [singleRoleSyncMessage(result), ...(result.teamRoles ?? []).map(singleRoleSyncMessage)].filter((m) => m !== null);
+  if (result.rosterFailed) messages.push({ level: "warning", text: "Общий список команд в Discord не обновлён: нажмите «Обновить роли Discord» ещё раз." });
   if (!messages.length) return null;
   const level = messages.some((m) => m.level === "warning") ? "warning" : messages.some((m) => m.level === "info") ? "info" : "success";
   return { level, text: messages.map((m) => m.text).join(" ") };
@@ -72,8 +83,6 @@ export function mergeRoleSync(previous: RoleSyncResult | null, next: RoleSyncRes
 }
 
 function singleRoleSyncMessage(result: RoleSyncResult): { level: "warning" | "info" | "success"; text: string } | null {
-  if (result.error === "in_progress")
-    return { level: "warning", text: "Discord отвечает медленно, роли выданы не всем: нажмите «Обновить роли Discord» ещё раз, чтобы продолжить." };
   if (result.error === "missing_permission")
     return { level: "warning", text: "Роли в Discord не выданы: дайте боту право «Управлять ролями» и поднимите его роль выше ролей турниров." };
   if (result.error === "not_configured") return { level: "warning", text: "Роли в Discord не выданы: бот не подключён." };

@@ -16,12 +16,13 @@ export async function syncTeamRoles(sb: Client, teamId: string, deadline?: numbe
     if (teamError) throw teamError;
     const { data: accepted, error: acceptedError } = await sb.from("applications").select("id").eq("team_id", teamId).eq("status", "accepted").limit(1);
     if (acceptedError) throw acceptedError;
-    const { data: previous, error: previousError } = await sb.from("discord_team_roles").select("role_id").eq("team_id", teamId).maybeSingle();
+    const { data: previous, error: previousError } = await sb.from("discord_team_roles").select("role_id, role_name").eq("team_id", teamId).maybeSingle();
     if (previousError) throw previousError;
     if (!previous && (!team || team.archived_at || !accepted?.length)) return result;
     const { data: lock, error: lockError } = await sb.rpc("claim_discord_team_role", { p_team_id: teamId, p_token: lease });
     if (lockError) throw lockError;
-    if (!lock) return { ...result, ok: false, error: "discord_unavailable" };
+    // Роль команды сейчас обновляет другой запрос (или он оборвался): это не сбой Discord, нужно продолжить позже.
+    if (!lock) return { ...result, roleName: previous?.role_name ?? null, ok: false, error: "in_progress" };
     claimed = true;
     // После получения блокировки читаем актуальную привязку роли и список выдач.
     const { data: saved, error: savedError } = await sb.from("discord_team_roles").select("*").eq("team_id", teamId).single();

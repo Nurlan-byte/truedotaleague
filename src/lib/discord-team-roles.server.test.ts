@@ -80,3 +80,15 @@ describe("team role reconciliation", () => {
     expect(state.discord_team_role_grants).toHaveLength(0);
   });
 });
+
+describe("team role already being updated by another request", () => {
+  it("reports it as unfinished, not as a Discord failure, and touches nothing", async () => {
+    vi.mocked(setMemberRole).mockClear();
+    const { sb, state } = database(true);
+    state.discord_team_roles.push({ role_id: "role", role_name: "[TDLESP] TDL Esports", created_by_bot: true });
+    sb.rpc.mockResolvedValueOnce({ data: false, error: null } as never);
+    const result = await syncTeamRoles(sb as never, "team");
+    expect(result).toMatchObject({ ok: false, error: "in_progress", roleName: "[TDLESP] TDL Esports" });
+    expect(setMemberRole).not.toHaveBeenCalled();
+  });
+});

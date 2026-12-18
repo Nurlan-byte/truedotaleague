@@ -84,7 +84,16 @@ describe("slow Discord: role sync continues over several short requests", () => 
     expect(total.teamRoles?.map((r) => [r.roleName, r.added])).toEqual([["[A] A", 5], ["[B] B", 5]]);
   });
 
-  it("asks to continue when the result is still unfinished", () => {
-    expect(roleSyncMessage({ ...base, ok: false, error: "in_progress" })?.text).toContain("ещё раз");
+  it("reports an unfinished or busy update as unfinished, never as a Discord failure", () => {
+    const busy = { ...base, teamRoles: [{ ...base, ok: false, roleName: "[STD] SIT DOWN", error: "in_progress" as const }, { ...base, roleName: "[Nexus] Team Nexus" }] };
+    expect(roleSyncMessage(busy)?.text).toContain("ещё раз");
+    expect(roleSyncMessage(busy)?.text).not.toContain("не ответил");
+    expect(roleSyncMessage(busy, "player")?.text).not.toContain("Нажмите");
+  });
+
+  it("says so when roles are fine but the shared list was not refreshed", () => {
+    const message = roleSyncMessage({ ...base, rosterFailed: true });
+    expect(message).toMatchObject({ level: "warning" });
+    expect(message?.text).toContain("список команд");
   });
 });

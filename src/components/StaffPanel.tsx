@@ -58,9 +58,11 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
     // Сервер работает короткими запросами; продолжаем, пока Discord не выдаст все роли.
     mutationFn: async () => {
       let total: RoleSyncResult | null = null;
-      for (let round = 0; round < 12; round++) {
+      for (let round = 0; round < 20; round++) {
         total = mergeRoleSync(total, await syncRoles({ data: { tournamentId: t.id } }));
         if (!roleSyncPending(total)) break;
+        // Пауза: Discord ограничивает частоту выдачи, а занятая роль команды освобождается не сразу.
+        await new Promise((resolve) => setTimeout(resolve, 3000));
       }
       return total as RoleSyncResult;
     },

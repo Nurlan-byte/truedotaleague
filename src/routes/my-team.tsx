@@ -151,7 +151,7 @@ function MyTeamPage() {
     if (changed && changedTeamId) {
       try {
         const result = await syncRole({ data: { teamId: changedTeamId } });
-        const message = roleSyncMessage(result);
+        const message = roleSyncMessage(result, "player");
         if (message && message.level !== "success") toast[message.level](message.text);
       } catch {
         toast.warning("Изменения команды сохранены, но роль Discord не обновлена. Администратор может повторить обновление в турнире.");

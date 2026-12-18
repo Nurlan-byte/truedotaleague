@@ -44,9 +44,11 @@ export const notifyDiscord = createServerFn({ method: "POST" })
     await syncGuildProfiles((members ?? []).map((m) => m.profile_id).filter((id): id is string => !!id));
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { syncTournamentRoles } = await import("@/lib/discord-roles.server");
-    const roles = await syncTournamentRoles(supabaseAdmin, application.tournament_id);
+    // Тот же предел времени, что и у ручного обновления: недовыданное завершит кнопка «Обновить роли Discord».
+    const deadline = Date.now() + ROLE_SYNC_BUDGET_MS;
+    const roles = await syncTournamentRoles(supabaseAdmin, application.tournament_id, deadline);
     const { syncTeamRoles } = await import("@/lib/discord-team-roles.server");
-    roles.teamRoles = [await syncTeamRoles(supabaseAdmin, application.team_id)];
+    roles.teamRoles = [await syncTeamRoles(supabaseAdmin, application.team_id, deadline)];
     const { syncTournamentRoster } = await import("@/lib/discord-roster.server");
     await syncTournamentRoster(supabaseAdmin, application.tournament_id);
     return { ok: true, roles };
@@ -70,7 +72,7 @@ export const syncDiscordRoles = createServerFn({ method: "POST" })
     if (roleSyncPending(roles)) return roles;
     const { syncTournamentRoster } = await import("@/lib/discord-roster.server");
     try { await syncTournamentRoster(supabaseAdmin, data.tournamentId); }
-    catch { console.error("Discord roster after role sync failed"); }
+    catch { console.error("Discord roster after role sync failed"); roles.rosterFailed = true; }
     return roles;
   });
 
@@ -183,5 +185,5 @@ export const syncDiscordTeamRole = createServerFn({ method: "POST" })
     }
     if (!allowed) throw new Error("forbidden");
     const { syncTeamRoles } = await import("@/lib/discord-team-roles.server");
-    return syncTeamRoles(supabaseAdmin, data.teamId);
+    return syncTeamRoles(supabaseAdmin, data.teamId, Date.now() + ROLE_SYNC_BUDGET_MS);
   });

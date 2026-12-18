@@ -65,7 +65,7 @@ function JoinPage() {
       }
       try {
         const result = await syncRole({ data: { teamId: preview.data!.team_id } });
-        const message = roleSyncMessage(result);
+        const message = roleSyncMessage(result, "player");
         if (message && message.level !== "success") toast[message.level](message.text);
       } catch {
         toast.warning("Вы вступили в команду, но роль Discord не обновлена. Администратор может повторить обновление в турнире.");
