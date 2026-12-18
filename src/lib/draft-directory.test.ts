@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { addDraftMembers, searchDraftMembers, type DraftMember } from "./draft-directory";
+import { addDraftMembers, searchDraftMembers, selectDraftCaptain, returnDraftCaptain, type DraftMember } from "./draft-directory";
 import { draftMember, fetchDraftMemberPage, memberRating } from "./draft-discord.server";
+
+import { initialState, availablePlayers } from "./draft";
 
 const nexus: DraftMember = { id: "site:nexus", name: "Team Nexus", nick: "nexus.player", rating: 3500, registered: true };
 const guest: DraftMember = { id: "discord:guest", name: "Гость", nick: "guest", rating: null, registered: false };
@@ -49,5 +51,30 @@ describe("draft directory", () => {
     vi.stubEnv("DISCORD_BOT_TOKEN", "test");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 403 })));
     await expect(fetchDraftMemberPage()).rejects.toThrow("Server Members Intent");
+  });
+});
+describe("captains from shared list", () => {
+  const player = { id: "a", name: "Axelo", nick: "axelo", rating: 3500 };
+  it("only selects an added player, preserving their identity and rating", () => {
+    const state = { ...initialState(), players: [player] };
+    expect(selectDraftCaptain(state, "missing")).toBe(state);
+    const selected = selectDraftCaptain(state, "a");
+    expect(selected.captains[0]).toMatchObject(player);
+    expect(availablePlayers(selected)).toEqual([]);
+    expect(selectDraftCaptain(selected, "a")).toBe(selected);
+  });
+  it("returns a captain to the shared list without losing rating or duplicating them", () => {
+    const selected = selectDraftCaptain({ ...initialState(), players: [player] }, "a");
+    const returned = returnDraftCaptain(selected, "a");
+    expect(returned.players).toEqual([player]);
+    expect(returned.captains).toEqual([]);
+    expect(returnDraftCaptain(returned, "a")).toBe(returned);
+  });
+  it("does not change captains after the draft has started", () => {
+    const selected = selectDraftCaptain({ ...initialState(), players: [player] }, "a");
+    const live = { ...selected, phase: "live" as const };
+    expect(returnDraftCaptain(live, "a")).toBe(live);
+    const other = { ...live, players: [{ ...player, id: "b" }] };
+    expect(selectDraftCaptain(other, "b")).toBe(other);
   });
 });

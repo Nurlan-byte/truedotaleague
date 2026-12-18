@@ -1,5 +1,5 @@
 export type Player = { id: string; name: string; nick?: string | undefined; rating?: number | undefined };
-export type Captain = { id: string; name: string; nick?: string | undefined; team: string; color: string };
+export type Captain = { id: string; name: string; nick?: string | undefined; team: string; color: string; rating?: number | undefined };
 export type HistoryEntry = {
   kind: "pick" | "skip";
   turn: number;
