@@ -232,6 +232,20 @@
       "when": 1797596436600,
       "tag": "0032_shorten_discord_team_role_lease",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797601393554,
+      "tag": "0033_daily_cup_draft",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797602006515,
+      "tag": "0034_daily_cup_restrict_grants",
+      "breakpoints": true
     }
   ]
 }

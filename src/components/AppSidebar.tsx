@@ -21,6 +21,7 @@ const items = [
   { title: "Команды", url: "/teams", icon: Shield },
   { title: "Рейтинг", url: "/rating", icon: BarChart3 },
   { title: "Чемпионы", url: "/champions", icon: Crown },
+  { title: "Daily Cup Draft", url: "/draft", icon: ListChecks },
   { title: "Правила", url: "/regulations", icon: BookOpen },
   { title: "Моя команда", url: "/my-team", icon: ShieldPlus },
   { title: "Профиль", url: "/profile", icon: UserRound },
@@ -30,7 +31,6 @@ const adminItems = [
   { title: "Создать турнир", url: "/tournaments/new", icon: Plus },
   { title: "Заявки на турнир", url: "/applications", icon: Inbox },
   { title: "Роли и доступы", url: "/admin", icon: UserCog },
-  { title: "Драфт", url: "/draft", icon: ListChecks },
   { title: "Дорога к TI", url: "/road-to-ti", icon: RouteIcon },
 ] as const;
 

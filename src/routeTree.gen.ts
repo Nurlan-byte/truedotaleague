@@ -29,6 +29,9 @@ import { Route as RoadToTiRouteImport } from './routes/road-to-ti'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TeamsRouteImport } from './routes/teams'
 import { Route as AdminImportRouteImport } from './routes/admin_.import'
+import { Route as DraftIndexRouteImport } from './routes/draft.index'
+import { Route as DraftHistoryRouteImport } from './routes/draft.history'
+import { Route as DraftPlayersRouteImport } from './routes/draft.players'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as PlayersPlayerIdRouteImport } from './routes/players.$playerId'
 import { Route as TeamsTeamIdRouteImport } from './routes/teams_.$teamId'
@@ -139,6 +142,21 @@ const AdminImportRoute = AdminImportRouteImport.update({
   path: '/admin/import',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DraftIndexRoute = DraftIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DraftRoute,
+} as any)
+const DraftHistoryRoute = DraftHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => DraftRoute,
+} as any)
+const DraftPlayersRoute = DraftPlayersRouteImport.update({
+  id: '/players',
+  path: '/players',
+  getParentRoute: () => DraftRoute,
+} as any)
 const JoinTokenRoute = JoinTokenRouteImport.update({
   id: '/join/$token',
   path: '/join/$token',
@@ -197,7 +215,7 @@ export interface FileRoutesByFullPath {
   '/auth-discord': typeof AuthDiscordRoute
   '/champions': typeof ChampionsRoute
   '/create': typeof CreateRoute
-  '/draft': typeof DraftRoute
+  '/draft': typeof DraftRouteWithChildren
   '/freedom-league': typeof FreedomLeagueRoute
   '/live': typeof LiveRoute
   '/my-team': typeof MyTeamRoute
@@ -209,11 +227,14 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/teams': typeof TeamsRoute
   '/admin/import': typeof AdminImportRoute
+  '/draft/history': typeof DraftHistoryRoute
+  '/draft/players': typeof DraftPlayersRoute
   '/join/$token': typeof JoinTokenRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
   '/teams/$teamId': typeof TeamsTeamIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
+  '/draft/': typeof DraftIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/tournaments/$tournamentId/edit': typeof TournamentsTournamentIdEditRoute
   '/api/public/auth/discord/callback': typeof ApiPublicAuthDiscordCallbackRoute
@@ -228,7 +249,6 @@ export interface FileRoutesByTo {
   '/auth-discord': typeof AuthDiscordRoute
   '/champions': typeof ChampionsRoute
   '/create': typeof CreateRoute
-  '/draft': typeof DraftRoute
   '/freedom-league': typeof FreedomLeagueRoute
   '/live': typeof LiveRoute
   '/my-team': typeof MyTeamRoute
@@ -240,11 +260,14 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/teams': typeof TeamsRoute
   '/admin/import': typeof AdminImportRoute
+  '/draft/history': typeof DraftHistoryRoute
+  '/draft/players': typeof DraftPlayersRoute
   '/join/$token': typeof JoinTokenRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
   '/teams/$teamId': typeof TeamsTeamIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
+  '/draft': typeof DraftIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
   '/tournaments/$tournamentId/edit': typeof TournamentsTournamentIdEditRoute
   '/api/public/auth/discord/callback': typeof ApiPublicAuthDiscordCallbackRoute
@@ -260,7 +283,7 @@ export interface FileRoutesById {
   '/auth-discord': typeof AuthDiscordRoute
   '/champions': typeof ChampionsRoute
   '/create': typeof CreateRoute
-  '/draft': typeof DraftRoute
+  '/draft': typeof DraftRouteWithChildren
   '/freedom-league': typeof FreedomLeagueRoute
   '/live': typeof LiveRoute
   '/my-team': typeof MyTeamRoute
@@ -272,11 +295,14 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/teams': typeof TeamsRoute
   '/admin_/import': typeof AdminImportRoute
+  '/draft/history': typeof DraftHistoryRoute
+  '/draft/players': typeof DraftPlayersRoute
   '/join/$token': typeof JoinTokenRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
   '/teams_/$teamId': typeof TeamsTeamIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
+  '/draft/': typeof DraftIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/tournaments/$tournamentId_/edit': typeof TournamentsTournamentIdEditRoute
   '/api/public/auth/discord/callback': typeof ApiPublicAuthDiscordCallbackRoute
@@ -305,11 +331,14 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/teams'
     | '/admin/import'
+    | '/draft/history'
+    | '/draft/players'
     | '/join/$token'
     | '/players/$playerId'
     | '/teams/$teamId'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
+    | '/draft/'
     | '/tournaments/'
     | '/tournaments/$tournamentId/edit'
     | '/api/public/auth/discord/callback'
@@ -324,7 +353,6 @@ export interface FileRouteTypes {
     | '/auth-discord'
     | '/champions'
     | '/create'
-    | '/draft'
     | '/freedom-league'
     | '/live'
     | '/my-team'
@@ -336,11 +364,14 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/teams'
     | '/admin/import'
+    | '/draft/history'
+    | '/draft/players'
     | '/join/$token'
     | '/players/$playerId'
     | '/teams/$teamId'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
+    | '/draft'
     | '/tournaments'
     | '/tournaments/$tournamentId/edit'
     | '/api/public/auth/discord/callback'
@@ -367,11 +398,14 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/teams'
     | '/admin_/import'
+    | '/draft/history'
+    | '/draft/players'
     | '/join/$token'
     | '/players/$playerId'
     | '/teams_/$teamId'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
+    | '/draft/'
     | '/tournaments/'
     | '/tournaments/$tournamentId_/edit'
     | '/api/public/auth/discord/callback'
@@ -387,7 +421,7 @@ export interface RootRouteChildren {
   AuthDiscordRoute: typeof AuthDiscordRoute
   ChampionsRoute: typeof ChampionsRoute
   CreateRoute: typeof CreateRoute
-  DraftRoute: typeof DraftRoute
+  DraftRoute: typeof DraftRouteWithChildren
   FreedomLeagueRoute: typeof FreedomLeagueRoute
   LiveRoute: typeof LiveRoute
   MyTeamRoute: typeof MyTeamRoute
@@ -551,6 +585,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminImportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/draft/': {
+      id: '/draft/'
+      path: '/'
+      fullPath: '/draft/'
+      preLoaderRoute: typeof DraftIndexRouteImport
+      parentRoute: typeof DraftRoute
+    }
+    '/draft/history': {
+      id: '/draft/history'
+      path: '/history'
+      fullPath: '/draft/history'
+      preLoaderRoute: typeof DraftHistoryRouteImport
+      parentRoute: typeof DraftRoute
+    }
+    '/draft/players': {
+      id: '/draft/players'
+      path: '/players'
+      fullPath: '/draft/players'
+      preLoaderRoute: typeof DraftPlayersRouteImport
+      parentRoute: typeof DraftRoute
+    }
     '/join/$token': {
       id: '/join/$token'
       path: '/join/$token'
@@ -617,6 +672,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface DraftRouteChildren {
+  DraftHistoryRoute: typeof DraftHistoryRoute
+  DraftPlayersRoute: typeof DraftPlayersRoute
+  DraftIndexRoute: typeof DraftIndexRoute
+}
+
+const DraftRouteChildren: DraftRouteChildren = {
+  DraftHistoryRoute: DraftHistoryRoute,
+  DraftPlayersRoute: DraftPlayersRoute,
+  DraftIndexRoute: DraftIndexRoute,
+}
+
+const DraftRouteWithChildren = DraftRoute._addFileChildren(DraftRouteChildren)
+
 interface PlayersRouteChildren {
   PlayersPlayerIdRoute: typeof PlayersPlayerIdRoute
 }
@@ -637,7 +706,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthDiscordRoute: AuthDiscordRoute,
   ChampionsRoute: ChampionsRoute,
   CreateRoute: CreateRoute,
-  DraftRoute: DraftRoute,
+  DraftRoute: DraftRouteWithChildren,
   FreedomLeagueRoute: FreedomLeagueRoute,
   LiveRoute: LiveRoute,
   MyTeamRoute: MyTeamRoute,

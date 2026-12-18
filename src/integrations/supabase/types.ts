@@ -125,6 +125,197 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_draft_entries: {
+        Row: {
+          draft_id: string
+          id: string
+          is_captain: boolean
+          mmr: number
+          nickname: string
+          pick_no: number | null
+          picked_at: string | null
+          player_id: string | null
+          pos: number | null
+          team: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          draft_id: string
+          id?: string
+          is_captain?: boolean
+          mmr?: number
+          nickname: string
+          pick_no?: number | null
+          picked_at?: string | null
+          player_id?: string | null
+          pos?: number | null
+          team?: string | null
+        }
+        Update: {
+          draft_id?: string
+          id?: string
+          is_captain?: boolean
+          mmr?: number
+          nickname?: string
+          pick_no?: number | null
+          picked_at?: string | null
+          player_id?: string | null
+          pos?: number | null
+          team?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_draft_entries_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "daily_drafts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_draft_entries_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "daily_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      daily_drafts: {
+        Row: {
+          captain_a_player: string | null
+          captain_a_user: string | null
+          captain_b_player: string | null
+          captain_b_user: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          first_team: string
+          id: string
+          paused_remaining: number | null
+          pick_order: string
+          pick_seconds: number
+          started_at: string | null
+          status: string
+          team_size: number
+          title: string
+          turn_override: string | null
+          turn_started_at: string | null
+          daily_turn: string | null
+        }
+        ComputedFields: "daily_turn"
+        Insert: {
+          captain_a_player?: string | null
+          captain_a_user?: string | null
+          captain_b_player?: string | null
+          captain_b_user?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          first_team?: string
+          id?: string
+          paused_remaining?: number | null
+          pick_order?: string
+          pick_seconds?: number
+          started_at?: string | null
+          status?: string
+          team_size?: number
+          title: string
+          turn_override?: string | null
+          turn_started_at?: string | null
+        }
+        Update: {
+          captain_a_player?: string | null
+          captain_a_user?: string | null
+          captain_b_player?: string | null
+          captain_b_user?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          first_team?: string
+          id?: string
+          paused_remaining?: number | null
+          pick_order?: string
+          pick_seconds?: number
+          started_at?: string | null
+          status?: string
+          team_size?: number
+          title?: string
+          turn_override?: string | null
+          turn_started_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_drafts_captain_a_player_fkey"
+            columns: ["captain_a_player"]
+            isOneToOne: false
+            referencedRelation: "daily_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_drafts_captain_b_player_fkey"
+            columns: ["captain_b_player"]
+            isOneToOne: false
+            referencedRelation: "daily_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      daily_players: {
+        Row: {
+          active: boolean
+          created_at: string
+          discord_username: string
+          dotabuff_url: string
+          id: string
+          mmr: number
+          nickname: string
+          notes: string
+          pos: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          discord_username?: string
+          dotabuff_url?: string
+          id?: string
+          mmr?: number
+          nickname: string
+          notes?: string
+          pos?: number | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          discord_username?: string
+          dotabuff_url?: string
+          id?: string
+          mmr?: number
+          nickname?: string
+          notes?: string
+          pos?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      daily_sync: {
+        Row: {
+          id: number
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          id: number
+          revision?: number
+        }
+        Update: {
+          id?: number
+          revision?: number
+        }
+        Relationships: []
+      }
       discord_posts: {
         Row: {
           created_at: string
@@ -1350,6 +1541,83 @@ export type Database = {
         Returns: boolean
       }
       create_team: { Args: { p_name: string; p_tag: string }; Returns: string }
+      daily_bump: { Args: Record<PropertyKey, never>; Returns: undefined }
+      daily_create_draft: { Args: { p_title: string }; Returns: string }
+      daily_delete_player: { Args: { p_id: string }; Returns: undefined }
+      daily_finish_draft: { Args: { p_draft: string }; Returns: undefined }
+      daily_import_players: { Args: { p_players: Json }; Returns: number }
+      daily_is_staff: { Args: { _uid: string }; Returns: boolean }
+      daily_now: { Args: Record<PropertyKey, never>; Returns: string }
+      daily_pass_turn: { Args: { p_draft: string }; Returns: undefined }
+      daily_pick: {
+        Args: { p_draft: string; p_entry: string }
+        Returns: undefined
+      }
+      daily_players_private: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          discord_username: string
+          id: string
+          notes: string
+        }[]
+      }
+      daily_require_staff: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      daily_reset_draft: { Args: { p_draft: string }; Returns: undefined }
+      daily_save_player: {
+        Args: {
+          p_discord: string
+          p_dotabuff: string
+          p_id: string
+          p_mmr: number
+          p_nickname: string
+          p_notes: string
+          p_pos: number
+        }
+        Returns: string
+      }
+      daily_set_captains: {
+        Args: {
+          p_a: string
+          p_a_user: string
+          p_b: string
+          p_b_user: string
+          p_draft: string
+        }
+        Returns: undefined
+      }
+      daily_set_paused: {
+        Args: { p_draft: string; p_paused: boolean }
+        Returns: undefined
+      }
+      daily_set_player_active: {
+        Args: { p_active: boolean; p_id: string }
+        Returns: undefined
+      }
+      daily_start_draft: { Args: { p_draft: string }; Returns: undefined }
+      daily_turn: {
+        Args: {
+          _d: Omit<
+            Database["public"]["Tables"]["daily_drafts"]["Row"],
+            Database["public"]["Tables"]["daily_drafts"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      daily_undo_pick: { Args: { p_draft: string }; Returns: undefined }
+      daily_update_draft: {
+        Args: {
+          p_draft: string
+          p_first_team: string
+          p_pick_order: string
+          p_pick_seconds: number
+          p_team_size: number
+          p_title: string
+        }
+        Returns: undefined
+      }
       decide_application: {
         Args: { p_accept: boolean; p_id: string; p_reason?: string }
         Returns: {

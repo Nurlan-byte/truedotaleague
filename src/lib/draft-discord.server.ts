@@ -1,4 +1,4 @@
-import type { DraftMember } from "./draft-directory";
+import type { DraftMember } from "./daily-cup";
 import { DISCORD_GUILD_ID } from "./discord.server";
 
 export type GuildMember = { user: { id: string; username: string; global_name?: string | null; bot?: boolean }; nick?: string | null; roles: string[] };
