@@ -183,6 +183,20 @@
       "when": 1796223250444,
       "tag": "0025_grant_teams_archived_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797582941353,
+      "tag": "0026_fix_team_archive_and_owner_leave",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797583078033,
+      "tag": "0027_document_and_verify_team_exit",
+      "breakpoints": true
     }
   ]
 }

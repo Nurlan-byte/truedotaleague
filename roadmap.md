@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Исправить удаление AFK Legends и выход любого участника, включая капитана; проверить сохранение истории и выход через сайт
 - [x] Discord: единый обновляемый список принятых команд каждого турнира; принятие, снятие и удаление без отдельных карточек
 - [x] Проверено: Rising Cup — Aura и AliAqs с составами в одном посте; повторное обновление сохраняет message_id, отдельный дубль удалён; 7 тестов
 - [x] Rename competition sections to Amateur Cup, Rising Cup, Challenger Cup and main TDL Freedom League; preserve existing events and rules

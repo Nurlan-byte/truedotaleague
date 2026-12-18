@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { TeamLogo } from "@/components/TeamLogo";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -121,6 +122,22 @@ export function TeamDashboard({
   const [transfer, setTransfer] = useState(false);
   const logoInput = useRef<HTMLInputElement>(null);
 
+  const leaveTeam = () => {
+    const message = isOwner
+      ? members.some((m) => m.profile_id && m.profile_id !== userId)
+        ? "Покинуть команду? Капитанство перейдёт следующему игроку состава."
+        : "Покинуть команду и расформировать её? Турнирная история сохранится в архиве."
+      : "Покинуть команду? Ваша турнирная история сохранится.";
+    if (!confirm(message)) return;
+    run(async () => {
+      await rpc("manage_team", { p_team_id: team.id, p_action: "leave" });
+      toast.success("Вы покинули команду");
+      if (isOwner && !members.some((m) => m.profile_id && m.profile_id !== userId)) {
+        removeDiscordPosts({ data: { teamId: team.id } }).catch(() => {});
+      }
+    });
+  };
+
   const freeSlot = (bench: boolean) => {
     const used = new Set(members.map((m) => m.position));
     const range = bench ? [5, 6] : [0, 1, 2, 3, 4];
@@ -205,19 +222,18 @@ export function TeamDashboard({
                 ) : (
                   <DropdownMenuItem
                     className="text-destructive"
-                    onSelect={() => {
-                      if (!confirm("Покинуть команду?")) return;
-                      run(async () => {
-                        await rpc("manage_team", { p_team_id: team.id, p_action: "leave" });
-                        toast.success("Вы покинули команду");
-                      });
-                    }}
+                    onSelect={leaveTeam}
                   >
                     <LogOut className="size-4" /> Покинуть команду
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+          </div>
+          <div className="mt-4 flex justify-end">
+            <Button variant="outline" disabled={busy} onClick={leaveTeam}>
+              <LogOut /> Покинуть команду
+            </Button>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
