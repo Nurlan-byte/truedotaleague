@@ -1,3 +1,5 @@
+import { rosterReadiness } from "./roster-readiness";
+
 export type RosterTeam = { id: string; name: string; roleId?: string | null; players: { name: string; rating: number | null; captain: boolean; position: number }[] };
 
 /** Пользовательские названия не должны менять Markdown-разметку всего сообщения. */
@@ -7,8 +9,10 @@ export function discordText(value: string) {
 
 export function rosterPayload(title: string, tournamentId: string, teams: RosterTeam[]) {
   const blocks = teams.map((team) => {
-    const total = team.players.filter((p) => p.position < 5).reduce((sum, p) => sum + (p.rating ?? 0), 0);
-    return `🏅 ***${discordText(team.name)}*** \`${total} ммр\`\n${team.players.map((p) => `${discordText(p.name)} \`${p.rating ?? "—"}\`${p.captain ? " ⭐" : ""}${p.position >= 5 ? " (замена)" : ""}`).join("\n")}`;
+    const status = rosterReadiness(team.players.map(p => ({ position: p.position, competitive_rating: p.rating })));
+    const total = team.players.filter((p) => p.position >= 0 && p.position < 5).reduce((sum, p) => sum + (p.rating ?? 0), 0);
+    const warnings = [status.incomplete ? `⚠️ Неполный состав (${status.mainCount}/5)` : "", status.waitingCR ? "⏳ Ждём CR" : ""].filter(Boolean);
+    return `🏅 ***${discordText(team.name)}*** \`${total} CR${status.needsConfirmation ? " · предварительно" : ""}\`${warnings.length ? `\n${warnings.join(" · ")}` : ""}\n${team.players.map((p) => `${discordText(p.name)} ${p.rating === null ? "⏳ Ждём CR" : `\`${p.rating} CR\``}${p.captain ? " ⭐" : ""}${p.position >= 5 ? " (замена)" : ""}`).join("\n")}`;
   });
   const description = blocks.join("\n\n") || "Пока нет подтверждённых команд.";
   const chunks: string[] = [];

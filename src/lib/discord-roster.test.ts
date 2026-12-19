@@ -47,9 +47,28 @@ describe("one Discord roster per tournament", () => {
       { id: "c", name: "Anti Alibek", players: [{ name: "Sula_Joker", rating: 1500, captain: false, position: 0 }] },
     ]);
     const description = result.payload.embeds[0]?.description ?? "";
-    expect(description).toContain("Chillin\\` `5750`");
-    expect(description).toContain("🏅 ***МЫ ВАС ЧПОКНЕМ*** `5000 ммр`");
-    expect(description).toContain("🏅 ***Anti Alibek*** `1500 ммр`");
-    expect(description).toContain("Sula\\_Joker `1500`");
+    expect(description).toContain("Chillin\\` `5750 CR`");
+    expect(description).toContain("🏅 ***МЫ ВАС ЧПОКНЕМ*** `5000 CR · предварительно`");
+    expect(description).toContain("🏅 ***Anti Alibek*** `1500 CR · предварительно`");
+    expect(description).toContain("Sula\\_Joker `1500 CR`");
+  });
+  it("publishes an incomplete team without dropping Kingslayer while waiting for CR", () => {
+    const description = rosterPayload("Cup", "cup", [{ id: "arena", name: "Arena", players: [
+      { name: "kingslayer", rating: null, captain: false, position: 2 },
+      { name: "Captain", rating: 4000, captain: true, position: 0 },
+      { name: "Reserve", rating: 3000, captain: false, position: 5 },
+    ] }]).payload.embeds[0]?.description;
+    expect(description).toContain("Неполный состав (2/5)");
+    expect(description).toContain("kingslayer ⏳ Ждём CR");
+    expect(description).toContain("4000 CR · предварительно");
+    expect(description).not.toContain("7000 CR");
+    expect(description).toContain("Reserve `3000 CR` (замена)");
+  });
+  it("does not mark a complete roster with all CR as incomplete or waiting", () => {
+    const description = rosterPayload("Cup", "cup", [{ id: "full", name: "Full", players: Array.from({ length: 5 }, (_, position) => ({ name: `Player ${position}`, rating: 4000, captain: position === 0, position })) }]).payload.embeds[0]?.description;
+    expect(description).toContain("20000 CR");
+    expect(description).not.toContain("Неполный состав");
+    expect(description).not.toContain("Ждём CR");
+    expect(description).not.toContain("предварительно");
   });
 });

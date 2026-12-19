@@ -1555,6 +1555,36 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      admin_register_team_with_roster: {
+        Args: {
+          p_allow_incomplete?: boolean
+          p_idempotency_key: string
+          p_regulation_version_id: string
+          p_team_id: string
+          p_tournament_id: string
+        }
+        Returns: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          idempotency_key: string
+          regulation_version_id: string | null
+          reject_reason: string | null
+          roster_snapshot: NonNullable<Json>
+          status: Database["public"]["Enums"]["application_status"]
+          submitted_by: string
+          team_id: string
+          tournament_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "applications"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       amateur_player_rating_exceeded: {
         Args: { p_ratings: number[]; p_title: string }
         Returns: boolean

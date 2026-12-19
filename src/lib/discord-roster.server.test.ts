@@ -26,7 +26,7 @@ describe("roster refresh after withdrawal", () => {
       ],
       teams: [{ id: "withdrawn", name: "Withdrawn Team" }, { id: "remaining", name: "Remaining Team" }],
       discord_team_roles: [{ team_id: "remaining", role_id: "456" }, { team_id: "withdrawn", role_id: "789" }],
-      team_members: [], discord_posts: [],
+      team_members: [{ team_id: "remaining", nickname: "kingslayer", mmr: 7000, position: 2, profiles: { nickname: "kingslayer", competitive_rating: null, mmr: 7000 } }], discord_posts: [],
     };
     const sb = {
       rpc: async () => ({ data: true, error: null }),
@@ -64,6 +64,9 @@ describe("roster refresh after withdrawal", () => {
       expect(body).not.toContain("Withdrawn Team");
       expect(body).toContain("<@&456>");
       expect(body).not.toContain("<@&789>");
+      expect(body).toContain("kingslayer ⏳ Ждём CR");
+      expect(body).not.toContain("7000 CR");
+      expect(body).toContain("Неполный состав (1/5)");
       expect(state["discord_roster_messages"]?.[0]?.["team_ids"]).toEqual(["remaining"]);
     } finally {
       vi.unstubAllGlobals();

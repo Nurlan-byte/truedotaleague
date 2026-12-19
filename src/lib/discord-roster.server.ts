@@ -83,7 +83,7 @@ export async function syncTournamentRoster(sb: Client, tournamentId: string) {
         const team = rows?.find((t) => t.id === id);
         if (!team) continue;
         teams.push({ id, name: team.name, roleId: roleRows?.find((r) => r.team_id === id)?.role_id ?? null, players: (members ?? []).filter((m) => m.team_id === id).map((m) => ({
-          name: m.profiles?.nickname || m.nickname || "Игрок", rating: m.profiles?.competitive_rating ?? m.mmr ?? m.profiles?.mmr ?? null,
+          name: m.profiles?.nickname || m.nickname || "Игрок", rating: m.profiles?.competitive_rating ?? null,
           captain: m.profile_id === team.owner_id, position: m.position,
         })) });
       }
