@@ -69,7 +69,7 @@ type App = {
   reject_reason: string | null;
   regulation_version_id: string | null;
   created_at: string;
-  tournaments: { title: string } | null;
+  tournaments: { title: string; status?: string } | null;
 };
 
 type Props = {

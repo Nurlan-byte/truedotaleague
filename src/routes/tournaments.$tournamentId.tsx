@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { BookOpen, CalendarClock, MapPin, Medal, Trophy, Users, Wifi } from "lucide-react";
 import { ApplyDialog } from "@/components/ApplyDialog";
+import { WithdrawApplicationButton } from "@/components/WithdrawApplicationButton";
 import { TeamLogo } from "@/components/TeamLogo";
 import { ConfirmedTeams } from "@/components/tournament/ConfirmedTeams";
 import { TournamentPodium } from "@/components/tournament/TournamentPodium";
@@ -66,7 +67,7 @@ function TournamentPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { data: t, isLoading, error } = useQuery({ ...tournamentQuery(tournamentId), refetchInterval: 15000 });
-  const { user, byTournament, rejectReason, teams: myTeams } = useMyApplications();
+  const { user, byTournament, rejectReason, teams: myTeams, applications } = useMyApplications();
   const [applyOpen, setApplyOpen] = useState(false);
   const { isAdmin } = useAdmin();
   const staff = useQuery(isStaffQuery(tournamentId, user?.id));
@@ -102,6 +103,11 @@ function TournamentPage() {
   const myPart = t.tournament_participants.find((p) => myIds.has(p.team_id));
   const myId = myPart?.team_id ?? null;
   const isFreedom = t.legacy_id === FREEDOM_KEY;
+  const activeApplication = applications.find((a) => a.tournament_id === t.id && myIds.has(a.team_id) && (a.status === "accepted" || a.status === "pending"));
+  const withdrawalBlocked = !!activeApplication && (
+    t.matches.some((m) => m.team_a_id === activeApplication.team_id || m.team_b_id === activeApplication.team_id)
+    || t.groups.some((g) => g.team_ids.includes(activeApplication.team_id))
+  );
 
   const applyClick = () => {
     if (!user) {
@@ -157,6 +163,7 @@ function TournamentPage() {
             <p className="font-semibold text-destructive">Турнир отменён{t.cancel_reason ? `: ${t.cancel_reason}` : ""}</p>
           )}
           {mainButton}
+          {activeApplication && <WithdrawApplicationButton key={activeApplication.id} applicationId={activeApplication.id} status={activeApplication.status} tournamentStatus={t.status} blocked={withdrawalBlocked} />}
           <ul className="grid gap-2 pt-2 text-sm text-foreground sm:grid-cols-2">
             <li className="flex items-center gap-2">
               <CalendarClock className="size-4 shrink-0 text-primary" />

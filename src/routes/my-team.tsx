@@ -23,11 +23,12 @@ import { TeamLogo } from "@/components/TeamLogo";
 import { LoadingPanel } from "@/components/league";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { myApplicationsQuery } from "@/lib/league-api";
+import { myApplicationsQuery, myTeamsQuery } from "@/lib/league-api";
+import { WithdrawApplicationButton } from "@/components/WithdrawApplicationButton";
 import { APPLICATION_LABEL, formatLeagueDate, rpcErrorText } from "@/lib/league";
 import { fileToLogoDataUrl, validateLogoFile } from "@/lib/image";
 import { effectiveRegulationQuery } from "@/lib/league-admin";
-import { removeDiscordPosts, syncDiscordTeamRole } from "@/lib/discord-notify.functions";
+import { syncDiscordTeamRole } from "@/lib/discord-notify.functions";
 import { roleSyncMessage } from "@/lib/discord-roles";
 import { refreshTeamRatings } from "@/lib/discord-rating.functions";
 import { loadErrorText, pickMyTeamId } from "@/lib/my-team";
@@ -113,6 +114,7 @@ function MyTeamPage() {
   const team = teamQ.data;
   const invites = useQuery(invitesQuery(user?.id));
   const apps = useQuery(myApplicationsQuery(team ? [team.id] : []));
+  const managedTeams = useQuery(myTeamsQuery(user?.id));
   // Рейтинг игроков подтягивается из ролей Discord при открытии страницы.
   const synced = useRef<string | null>(null);
   useEffect(() => {
@@ -346,28 +348,8 @@ function MyTeamPage() {
                     Новая версия регламента — подтвердить ознакомление
                   </button>
                 )}
-              {isOwner && (a.status === "pending" || a.status === "accepted") && (
-                <button
-                  onClick={() => {
-                    const accepted = a.status === "accepted";
-                    if (
-                      !confirm(
-                        accepted
-                          ? "Сняться с турнира? Команда освободит место."
-                          : "Отозвать заявку?",
-                      )
-                    )
-                      return;
-                    run.mutate(async () => {
-                      await rpc("withdraw_application", { p_id: a.id });
-                      removeDiscordPosts({ data: { teamId: team.id } }).catch(() => {});
-                      toast.success(accepted ? "Команда снялась с турнира" : "Заявка отозвана");
-                    });
-                  }}
-                  className="text-xs font-semibold text-destructive hover:underline"
-                >
-                  {a.status === "accepted" ? "Сняться с турнира" : "Отозвать"}
-                </button>
+              {(isOwner || managedTeams.data?.some((t) => t.id === team.id)) && (
+                <WithdrawApplicationButton key={a.id} applicationId={a.id} status={a.status} tournamentStatus={a.tournaments?.status ?? ""} />
               )}
             </>
           )}
