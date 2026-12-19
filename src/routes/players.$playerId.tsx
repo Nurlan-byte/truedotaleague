@@ -33,6 +33,7 @@ type Row = {
   nickname: string;
   avatar_url: string | null;
   mmr: number | null;
+  competitive_rating: number | null;
   role_position: string;
   bio: string;
   profile_url: string;
@@ -104,7 +105,7 @@ function PlayerPage() {
     supabase
       .from("profiles")
       .select(
-        "id, nickname, avatar_url, mmr, role_position, bio, profile_url, team_name, team_role, looking_for_team, created_at, titles",
+        "id, nickname, avatar_url, mmr, competitive_rating, role_position, bio, profile_url, team_name, team_role, looking_for_team, created_at, titles",
       )
       .eq("id", playerId)
       .maybeSingle()
@@ -214,7 +215,12 @@ function PlayerPage() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Stat
+                icon={<TrendingUp className="size-3" />}
+                label="Competitive Rating"
+                value={row.competitive_rating != null ? `${row.competitive_rating} CR` : "не указан"}
+              />
               <Stat
                 icon={<TrendingUp className="size-3" />}
                 label="Рейтинг"
@@ -303,7 +309,9 @@ function PlayerPage() {
                 ) : membership ? (
                   <ul className="mt-4 grid gap-2 sm:grid-cols-2">
                     {teammates.map((t) => {
-                      const rating = t.profiles?.competitive_rating ?? t.profiles?.mmr ?? t.mmr;
+                      const cr = t.profiles?.competitive_rating;
+                      const mmr = t.profiles?.mmr ?? t.mmr;
+                      const rating = cr != null ? `${cr} CR` : mmr != null ? `${mmr} MMR` : "рейтинг не указан";
                       const name = t.profiles?.nickname || t.nickname || "Игрок";
                       const inner = (
                         <>
@@ -311,7 +319,7 @@ function PlayerPage() {
                           <div className="min-w-0">
                             <p className="truncate text-sm font-bold text-foreground">{name}</p>
                             <p className="truncate text-xs text-muted-foreground">
-                              {rating !== null ? `${rating} MMR` : "рейтинг не указан"}
+                              {rating}
                             </p>
                           </div>
                         </>
