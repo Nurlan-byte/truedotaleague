@@ -124,26 +124,34 @@ export const removeDiscordPosts = createServerFn({ method: "POST" })
       return { removed, failed: removed !== posts.length };
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Заявка снята или команда удалена — роль турнира остаётся только у принятых составов.
-    const { syncAllTournamentRoles } = await import("@/lib/discord-roles.server");
-    await syncAllTournamentRoles(supabaseAdmin);
     let teamId = data.teamId;
-    if (!teamId && data.applicationId) {
-      const { data: app } = await supabaseAdmin.from("applications").select("team_id").eq("id", data.applicationId).maybeSingle();
-      teamId = app?.team_id ?? undefined;
+    let applicationTournamentId: string | undefined;
+    if (data.applicationId) {
+      const { data: app, error } = await supabaseAdmin.from("applications").select("team_id, tournament_id").eq("id", data.applicationId).maybeSingle();
+      if (error) throw error;
+      teamId = app?.team_id ?? teamId;
+      applicationTournamentId = app?.tournament_id;
     }
     if (!teamId) return { removed: 0 };
+    // The roster must be updated before potentially slow Discord role reconciliation.
+    const { syncChangedTeamRosters } = await import("@/lib/discord-roster.server");
+    const rosterTournamentIds = await syncChangedTeamRosters(supabaseAdmin, teamId, applicationTournamentId);
+    const deadline = Date.now() + ROLE_SYNC_BUDGET_MS;
+    const { syncTournamentRoles, syncAllTournamentRoles } = await import("@/lib/discord-roles.server");
+    if (applicationTournamentId) {
+      for (const id of rosterTournamentIds) {
+        if (Date.now() >= deadline) break;
+        await syncTournamentRoles(supabaseAdmin, id, deadline);
+      }
+    } else {
+      await syncAllTournamentRoles(supabaseAdmin, deadline);
+    }
     const { syncTeamRoles } = await import("@/lib/discord-team-roles.server");
-    await syncTeamRoles(supabaseAdmin, teamId);
+    await syncTeamRoles(supabaseAdmin, teamId, deadline);
     const { data: posts } = await supabaseAdmin
       .from("discord_posts")
       .select("id, tournament_id, message_id")
       .eq("team_id", teamId);
-    const { syncTournamentRoster } = await import("@/lib/discord-roster.server");
-    const { data: summaries, error: summaryError } = await supabaseAdmin.from("discord_roster_messages").select("tournament_id").contains("team_ids", [teamId]);
-    if (summaryError) throw summaryError;
-    // Пересобираем общий список по принятым заявкам — не удаляем сообщение остальных команд.
-    for (const summary of summaries ?? []) await syncTournamentRoster(supabaseAdmin, summary.tournament_id);
     if (!posts?.length) return { removed: 0 };
     const { data: team } = await supabaseAdmin.from("teams").select("id").eq("id", teamId).maybeSingle();
     const { data: apps } = await supabaseAdmin

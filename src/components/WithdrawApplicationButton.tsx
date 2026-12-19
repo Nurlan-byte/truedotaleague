@@ -28,13 +28,16 @@ export function WithdrawApplicationButton({ applicationId, status, tournamentSta
       if (error) throw error;
     },
     onSuccess: async () => {
+      // Discord failure must not turn a successful withdrawal into a failed save.
+      try {
+        const result = await cleanup({ data: { applicationId } });
+        if ("failed" in result && result.failed) toast.warning("Команда снята, но список Discord не обновился. Попросите администратора обновить роли Discord.");
+        else toast.success("Команда снята, список участников в Discord обновлён. Измените состав и подайте заявку заново.");
+      } catch {
+        toast.warning("Команда снята, но Discord не обновился. Попросите администратора обновить роли Discord.");
+      }
       setDone(true);
       setOpen(false);
-      toast.success("Команда снята. Измените состав в «Моя команда» и подайте заявку заново.");
-      // Discord failure must not turn a successful withdrawal into a failed save.
-      void cleanup({ data: { applicationId } }).then((result) => {
-        if ("failed" in result && result.failed) toast.warning("Команда снята, но список Discord не обновился. Попросите администратора обновить роли Discord.");
-      }).catch(() => toast.warning("Команда снята, но Discord не обновился. Попросите администратора обновить роли Discord."));
       await qc.invalidateQueries({ queryKey: ["league"] });
     },
     onError: (error) => toast.error(rpcErrorText(error)),

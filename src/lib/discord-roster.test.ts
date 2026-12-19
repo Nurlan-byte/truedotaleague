@@ -16,6 +16,19 @@ describe("one Discord roster per tournament", () => {
     expect(result.payload.embeds[0]?.description).toContain("AliAqs");
     expect(result.payload.embeds[0]?.description).not.toContain("Aura");
   });
+  it("removes the withdrawn roster and role mention by editing the existing message", async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ id: "123" })));
+    await writeRosterMessage("https://discord.test/webhook", "123", rosterPayload("Cup", "cup", [
+      { id: "remaining", name: "Remaining", roleId: "456", players: [] },
+    ]), request);
+    const [url, options] = request.mock.calls[0]!;
+    expect(url).toBe("https://discord.test/webhook/messages/123");
+    expect(options?.method).toBe("PATCH");
+    const body = JSON.parse(String(options?.body));
+    expect(body.content).toBe("<@&456>");
+    expect(body.embeds[0].description).toContain("Remaining");
+    expect(body.embeds[0].footer.text).toContain("Команд: 1");
+  });
   it("recreates only a message deleted in Discord", async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response("", { status: 404 })).mockResolvedValueOnce(new Response(JSON.stringify({ id: "456" })));
     expect(await writeRosterMessage("https://discord.test/webhook", "123", rosterPayload("Cup", "cup", []), request)).toBe("456");

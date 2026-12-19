@@ -105,8 +105,11 @@ export async function syncTournamentRoles(sb: Client, tournamentId: string, dead
 }
 
 /** После снятия заявки или удаления команды: сверяет все турниры, где бот выдавал роли. */
-export async function syncAllTournamentRoles(sb: Client): Promise<void> {
+export async function syncAllTournamentRoles(sb: Client, deadline?: number): Promise<void> {
   const { data, error } = await sb.from("discord_tournament_roles").select("tournament_id");
   if (error) return;
-  for (const row of data ?? []) await syncTournamentRoles(sb, row.tournament_id);
+  for (const row of data ?? []) {
+    if (deadline !== undefined && Date.now() >= deadline) break;
+    await syncTournamentRoles(sb, row.tournament_id, deadline);
+  }
 }

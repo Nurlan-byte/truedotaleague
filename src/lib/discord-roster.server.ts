@@ -4,6 +4,22 @@ import { divisionOf } from "./divisions";
 import { rosterPayload, writeRosterMessage, type RosterTeam } from "./discord-roster";
 
 type Client = SupabaseClient<Database>;
+
+/** Always include the application's tournament, even before a roster ledger exists. */
+export async function syncChangedTeamRosters(sb: Client, teamId: string, applicationTournamentId?: string, sync = syncTournamentRoster) {
+  const { data: summaries, error } = await sb.from("discord_roster_messages").select("tournament_id").contains("team_ids", [teamId]);
+  if (error) throw error;
+  const { data: posts, error: postsError } = await sb.from("discord_posts").select("tournament_id").eq("team_id", teamId);
+  if (postsError) throw postsError;
+  const ids = new Set([
+    ...(applicationTournamentId ? [applicationTournamentId] : []),
+    ...(summaries ?? []).map((s) => s.tournament_id),
+    ...(posts ?? []).map((p) => p.tournament_id).filter((id): id is string => !!id),
+  ]);
+  for (const id of ids) await sync(sb, id);
+  return [...ids];
+}
+
 export function rosterWebhook(title: string) {
   const division = divisionOf(title);
   const keys = [...(division ? [`DISCORD_WEBHOOK_${division.toUpperCase()}_URL`] : []), "DISCORD_WEBHOOK_AMATEUR_URL", "DISCORD_WEBHOOK_URL"];
