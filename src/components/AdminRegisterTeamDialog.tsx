@@ -10,6 +10,7 @@ import { rpcErrorText } from "@/lib/league";
 import type { RegistrationTeam } from "@/lib/admin-registration";
 import { notifyDiscord, syncDiscordRoles } from "@/lib/discord-notify.functions";
 import { mergeRoleSync, roleSyncMessage, roleSyncPending } from "@/lib/discord-roles";
+import { AdminRosterControls } from "@/components/team/AdminRosterControls";
 
 export function AdminRegisterTeamDialog({ tournamentId, title, open, onOpenChange }: {
   tournamentId: string; title: string; open: boolean; onOpenChange: (open: boolean) => void;
@@ -81,6 +82,13 @@ export function AdminRegisterTeamDialog({ tournamentId, title, open, onOpenChang
         <div className="flex justify-between gap-2"><Button variant="outline" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 30))}>Назад</Button><Button variant="outline" disabled={(teams.data?.length ?? 0) <= 30} onClick={() => setOffset(offset + 30)}>Далее</Button></div>
       </>}
       {selected && <div className="space-y-1 rounded-lg bg-muted p-3 text-sm"><p className="break-words font-bold">Состав: {selected.name}</p>{selected.members.map((m, i) => <p key={i} className="break-words">{m.nickname} · {m.competitive_rating === null ? "CR не указан" : `${m.competitive_rating} CR`}{m.position >= 5 ? " · запасной" : ""}</p>)}</div>}
+      {selected && <AdminRosterControls teamId={selected.id} members={selected.members} onSaved={() => {
+        setAgreed(false);
+        void teams.refetch().then(result => {
+          const updated = result.data?.find(team => team.id === selected.id);
+          if (updated) setSelected(updated);
+        });
+      }} />}
       {regulation.isError ? <p role="alert" className="text-sm text-destructive">Не удалось загрузить регламент. <button className="underline" onClick={() => regulation.refetch()}>Повторить</button></p> : !regulation.isPending && !regulation.data ? <p className="text-sm text-muted-foreground">Сначала опубликуйте действующий регламент.</p> : <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="mt-1" /><span>Подтверждаю состав и регистрацию команды по действующему регламенту.</span></label>}
       <Button disabled={!selected || !agreed || !regulation.data || submit.isPending} onClick={() => submit.mutate()}>{submit.isPending ? "Регистрируем…" : "Подтвердить регистрацию"}</Button>
     </DialogContent>

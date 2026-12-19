@@ -288,6 +288,13 @@
       "when": 1797688928324,
       "tag": "0040_admin_register_tournament_team",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797689437872,
+      "tag": "0041_admin_move_team_members",
+      "breakpoints": true
     }
   ]
 }

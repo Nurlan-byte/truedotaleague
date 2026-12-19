@@ -4,5 +4,5 @@ export function canAdminRegister(status: TournamentStatus, accepted: number, lim
   return status === "registration_open" && accepted < limit && !!closesAt && Date.parse(closesAt) > now;
 }
 
-export type RegistrationMember = { nickname: string; position: number; competitive_rating: number | null };
+export type RegistrationMember = { nickname: string; profile_id: string | null; position: number; competitive_rating: number | null };
 export type RegistrationTeam = { id: string; name: string; tag: string; members: RegistrationMember[] };

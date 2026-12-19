@@ -5,6 +5,8 @@ import { ArrowLeft, Crown, History, Shield, TrendingUp, Trophy, Users } from "lu
 import { supabase } from "@/integrations/supabase/client";
 import { TeamLogo } from "@/components/TeamLogo";
 import { LoadingPanel } from "@/components/league";
+import { useAdmin } from "@/hooks/use-admin";
+import { AdminRosterControls } from "@/components/team/AdminRosterControls";
 
 export const Route = createFileRoute("/teams_/$teamId")({
   loader: async ({ params }) => ({ seo: await seoTeam(params.teamId) }),
@@ -152,6 +154,7 @@ function MemberCard({ m, captain }: { m: Member; captain: boolean }) {
 }
 
 function TeamPage() {
+  const { isAdmin } = useAdmin();
   const { teamId } = Route.useParams();
   const { data, isLoading, error } = useQuery(teamQuery(teamId));
   const team = data?.team ?? null;
@@ -233,6 +236,7 @@ function TeamPage() {
           <h2 className="flex items-center gap-2 text-2xl leading-none text-foreground">
             <Shield className="size-5 text-primary" /> Состав
           </h2>
+          {isAdmin && !team.archived_at && <div className="mt-4"><AdminRosterControls teamId={team.id} members={members.map(m => ({ profile_id: m.profile_id, position: m.position, nickname: m.profiles?.nickname || m.nickname || "Игрок" }))} /></div>}
           {members.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">Состав пока не заполнен.</p>
           ) : (
