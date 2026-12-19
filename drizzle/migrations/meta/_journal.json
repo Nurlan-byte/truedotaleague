@@ -281,6 +281,13 @@
       "when": 1797610503644,
       "tag": "0039_daily_draft_eight_captains",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797688928324,
+      "tag": "0040_admin_register_tournament_team",
+      "breakpoints": true
     }
   ]
 }

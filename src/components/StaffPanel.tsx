@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { TeamLogo } from "@/components/TeamLogo";
 import { Button } from "@/components/ui/button";
 import { CupResultsDialog } from "@/components/tournament/CupResultsDialog";
+import { AdminRegisterTeamDialog } from "@/components/AdminRegisterTeamDialog";
+import { canAdminRegister } from "@/lib/admin-registration";
 import { deleteTournament } from "@/lib/tournament-delete";
 import { useReasonDialog } from "@/components/ReasonDialog";
 import { btnGhost, btnPrimary, field } from "@/components/TournamentEditor";
@@ -51,6 +53,7 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
   const navigate = useNavigate();
   const { ask, dialog } = useReasonDialog();
   const [finishOpen, setFinishOpen] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["league"] });
   const syncRoles = useServerFn(syncDiscordRoles);
@@ -100,6 +103,7 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
       {isAdmin && (
         <Box title="Управление турниром">
           <div className="flex flex-wrap gap-2">
+            <Button disabled={!canAdminRegister(s, t.tournament_participants.length, t.team_limit, t.registration_closes_at)} onClick={() => setRegisterOpen(true)}>Зарегистрировать команду</Button>
             <Link to="/tournaments/$tournamentId/edit" params={{ tournamentId: t.id }} className={btnGhost}>
               <Pencil className="size-4" /> Редактировать
             </Link>
@@ -188,6 +192,7 @@ export function StaffPanel({ t, isAdmin, isStaff, userId }: Props) {
       {isStaff && isFreedom && t.matches.length > 0 && <StaffMatches t={t} isAdmin={isAdmin} />}
       {isStaff && <StaffApplications tournamentId={t.id} isAdmin={isAdmin} userId={userId} />}
       {isAdmin && <AuditHistory tournamentId={t.id} />}
+      {isAdmin && registerOpen && <AdminRegisterTeamDialog tournamentId={t.id} title={t.title} open={registerOpen} onOpenChange={setRegisterOpen} />}
       {isAdmin && (isFreedom
         ? <FinishDialog t={t} open={finishOpen} onOpenChange={setFinishOpen} />
         : <CupResultsDialog t={t} open={finishOpen} onOpenChange={setFinishOpen} />)}

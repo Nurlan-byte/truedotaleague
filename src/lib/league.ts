@@ -171,6 +171,9 @@ export function toViewModel(participants: ParticipantRow[], matches: MatchRow[],
 }
 
 const ERRORS: Record<string, string> = {
+  team_already_registered: "Команда уже участвует или подала заявку. Проверьте раздел «Заявки».",
+  team_not_found: "Команда не найдена или находится в архиве",
+  minimum_five_main_players: "В составе должны быть 5 основных игроков с профилями на сайте",
   already_in_bracket: "Команда уже стоит в сетке — сняться можно только через администратора",
   not_authenticated: "Войдите в аккаунт",
   registration_not_open: "Регистрация ещё не открыта",

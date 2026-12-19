@@ -306,6 +306,7 @@ export const effectiveRegulationQuery = () =>
   });
 
 export const AUDIT_LABEL: Record<string, string> = {
+  admin_register_team: "Команда зарегистрирована администратором",
   create_tournament: "Турнир создан",
   update_tournament: "Изменены данные турнира",
   change_tournament_status: "Изменён статус",
