@@ -54,14 +54,13 @@ export function DailyBoard({ draft, entries, isStaff, secrets, filter, onFilter 
   const canPick = isStaff && draft.status === "live" && !!turn;
 
   return (
-    <div className={cn("grid gap-5", broadcast && "fixed inset-0 z-[100] content-start overflow-y-auto bg-background p-4 lg:p-8")}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+    <div className={cn("grid gap-5", broadcast && "fixed inset-x-0 bottom-0 top-14 z-[100] content-start overflow-y-auto bg-background p-4 lg:p-8")}>
+      <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <h2 className={cn("truncate font-extrabold", broadcast ? "text-3xl" : "text-xl")}>{draft.title}</h2>
-        <Button variant="outline" size="sm" aria-pressed={broadcast} onClick={() => setBroadcast((v) => !v)}><MonitorPlay /> {broadcast ? "Выйти из режима трансляции" : "Режим трансляции"}</Button>
+        <Button variant="outline" size="sm" className="justify-self-start sm:justify-self-end" aria-pressed={broadcast} onClick={() => setBroadcast((v) => !v)}><MonitorPlay /> {broadcast ? "Выйти из режима трансляции" : "Режим трансляции"}</Button>
       </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <div className="order-2 grid gap-4 sm:grid-cols-2 lg:order-1">{teams.map((team) => <TeamPanel key={team} entries={entries} team={team} size={draft.team_size} active={turn === team} large={broadcast} />)}</div>
-        <section className="panel order-1 grid gap-4 p-5 text-center lg:order-2" aria-label="Текущий ход">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+        <section className="panel grid min-w-0 gap-3 p-4 text-center lg:sticky lg:top-4" aria-label="Текущий ход">
           <p className="label-xs">Daily Cup Draft · пик {pickHistory(entries).length + 1}</p>
           <TurnTimer draft={draft} large={broadcast} />
           {turn && (
@@ -85,35 +84,39 @@ export function DailyBoard({ draft, entries, isStaff, secrets, filter, onFilter 
           )}
           <div className="text-left"><p className="label-xs mb-2">Последние пики</p><PickHistory entries={entries} limit={5} /></div>
         </section>
+
+        <section className="panel min-w-0 p-3 sm:p-4" aria-label="Пул игроков">
+          <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <h2 className="text-lg font-bold">Пул игроков · {freeCount}</h2>
+            {!isStaff && <p className="text-xs text-muted-foreground">Игроков выбирает модератор</p>}
+          </div>
+          <PoolFilters filter={filter} onChange={onFilter} label="Поиск в пуле" />
+          <ul className={cn("mt-3 grid max-h-[65vh] gap-1.5 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-2 lg:max-h-[calc(100dvh-17rem)] lg:min-h-96", broadcast ? "xl:grid-cols-3 2xl:grid-cols-4" : "xl:grid-cols-3")}>
+            {pool.map((e) => {
+              const body = (
+                <>
+                  <span className="min-w-0 text-left"><span className="block truncate font-bold">{e.nickname}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{positionLabel(e.positions)}{isStaff && e.player_id && discord.get(e.player_id) ? ` · ${discord.get(e.player_id)}` : ""}</span></span>
+                  <span className="font-extrabold tabular-nums">{e.mmr.toLocaleString("ru-RU")}</span>
+                </>
+              );
+              const cls = "animate-daily-pop grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-background px-2.5 py-2";
+              return (
+                <li key={e.id}>
+                  {canPick
+                    ? <button type="button" aria-label={`Выбрать ${e.nickname}`} className={cn(cls, "transition-colors hover:border-primary focus-visible:border-primary")} onClick={() => setTarget(e)}>{body}</button>
+                    : <div className={cls}>{body}</div>}
+                </li>
+              );
+            })}
+          </ul>
+          {!pool.length && <p className="mt-4 text-sm text-muted-foreground">{freeCount ? "Никого не найдено. Измените поиск или фильтр." : "В пуле не осталось игроков."}</p>}
+        </section>
       </div>
 
-      <section className="panel p-5" aria-label="Пул игроков">
-        <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-          <h2 className="text-lg font-bold">Пул игроков · {freeCount}</h2>
-          {!isStaff && <p className="text-xs text-muted-foreground">Игроков выбирает модератор</p>}
-        </div>
-        <PoolFilters filter={filter} onChange={onFilter} label="Поиск в пуле" />
-        <ul className={cn("mt-4 grid gap-2 sm:grid-cols-2", broadcast ? "lg:grid-cols-4 xl:grid-cols-5" : "lg:grid-cols-3 xl:grid-cols-4")}>
-          {pool.map((e) => {
-            const body = (
-              <>
-                <span className="min-w-0 text-left"><span className="block truncate font-bold">{e.nickname}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{positionLabel(e.positions)}{isStaff && e.player_id && discord.get(e.player_id) ? ` · ${discord.get(e.player_id)}` : ""}</span></span>
-                <span className="font-extrabold tabular-nums">{e.mmr.toLocaleString("ru-RU")}</span>
-              </>
-            );
-            const cls = "animate-daily-pop grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5";
-            return (
-              <li key={e.id}>
-                {canPick
-                  ? <button type="button" aria-label={`Выбрать ${e.nickname}`} className={cn(cls, "transition-colors hover:border-primary focus-visible:border-primary")} onClick={() => setTarget(e)}>{body}</button>
-                  : <div className={cls}>{body}</div>}
-              </li>
-            );
-          })}
-        </ul>
-        {!pool.length && <p className="mt-4 text-sm text-muted-foreground">{freeCount ? "Никого не найдено. Измените поиск или фильтр." : "В пуле не осталось игроков."}</p>}
-      </section>
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {teams.map((team) => <TeamPanel key={team} entries={entries} team={team} size={draft.team_size} active={turn === team} large={broadcast} />)}
+      </div>
 
       <Dialog open={!!target} onOpenChange={(open) => { if (!open) setTarget(null); }}>
         <DialogContent className="sm:max-w-md">
