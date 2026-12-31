@@ -36,9 +36,8 @@ export function PoolFilters({ filter, onChange, withMin, label }: { filter: Pool
   );
 }
 
-export function TeamPanel({ entries, team, size, active, large }: { entries: DailyEntry[]; team: Team; size: number; active?: boolean; large?: boolean }) {
+export function TeamPanel({ entries, team, active, large }: { entries: DailyEntry[]; team: Team; active?: boolean; large?: boolean }) {
   const roster = teamRoster(entries, team);
-  const empty = Math.max(0, size - roster.length);
   return (
     <section
       aria-label={teamName(entries, team)}
@@ -52,7 +51,7 @@ export function TeamPanel({ entries, team, size, active, large }: { entries: Dai
         </div>
         <div className="text-right">
           <p className={cn("font-extrabold tabular-nums", large ? "text-3xl" : "text-2xl", teamText(team))}>{teamMmr(entries, team).toLocaleString("ru-RU")}</p>
-          <p className="label-xs">MMR · {roster.length}/{size}</p>
+          <p className="label-xs">MMR · игроков: {roster.length}</p>
         </div>
       </div>
       <ul className="mt-3 grid gap-2">
@@ -67,9 +66,6 @@ export function TeamPanel({ entries, team, size, active, large }: { entries: Dai
             </span>
             <span className="font-bold tabular-nums">{e.mmr.toLocaleString("ru-RU")}</span>
           </li>
-        ))}
-        {Array.from({ length: empty }, (_, i) => (
-          <li key={`empty-${i}`} className="rounded-xl border border-dashed border-border px-3 py-3 text-sm text-muted-foreground">Свободное место</li>
         ))}
       </ul>
       <p className="mt-3 text-xs text-muted-foreground">Средний MMR: {teamAverage(entries, team).toLocaleString("ru-RU")}</p>

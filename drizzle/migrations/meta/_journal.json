@@ -302,6 +302,13 @@
       "when": 1797701868688,
       "tag": "0042_admin_register_incomplete_roster",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798710325365,
+      "tag": "0043_daily_draft_unlimited_pool",
+      "breakpoints": true
     }
   ]
 }

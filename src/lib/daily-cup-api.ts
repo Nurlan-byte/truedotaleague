@@ -75,7 +75,12 @@ export const dailyApi = {
   savePlayer: (p: PlayerInput) => run(supabase.rpc("daily_save_player_positions", {
     p_id: nullable(p.id), p_nickname: p.nickname, p_discord: p.discord, p_mmr: p.mmr, p_dotabuff: p.dotabuff, p_positions: p.positions, p_notes: p.notes,
   })),
-  importPlayers: (rows: Omit<PlayerInput, "id">[]) => run(supabase.rpc("daily_import_players", { p_players: rows })),
+  importPlayers: async (rows: Omit<PlayerInput, "id">[]) => {
+    // The database accepts 300 rows per call; batching keeps the total list unlimited.
+    for (let offset = 0; offset < rows.length; offset += 300) {
+      await run(supabase.rpc("daily_import_players", { p_players: rows.slice(offset, offset + 300) }));
+    }
+  },
   setActive: (id: string, active: boolean) => run(supabase.rpc("daily_set_player_active", { p_id: id, p_active: active })),
   setPaid: (id: string, paid: boolean) => run(supabase.rpc("daily_set_player_paid", { p_id: id, p_paid: paid })),
   deletePlayer: (id: string) => run(supabase.rpc("daily_delete_player", { p_id: id })),

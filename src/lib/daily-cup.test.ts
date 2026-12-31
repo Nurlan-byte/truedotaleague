@@ -28,8 +28,8 @@ function play(d: DailyDraft, picks: number): Team[] {
 }
 
 describe("daily cup pick order", () => {
-  it("snake draft goes A B B A A B B A and then the draft is complete", () => {
-    expect(play(draft(), 20)).toEqual(["A", "B", "B", "A", "A", "B", "B", "A"]);
+  it("snake draft uses the whole pool and then completes", () => {
+    expect(play(draft(), 20)).toEqual(["A", "B", "B", "A", "A", "B", "B", "A", "A", "B"]);
   });
   it("alternate order goes A B A B", () => {
     expect(play(draft({ pick_order: "alternate" }), 4)).toEqual(["A", "B", "A", "B"]);
@@ -37,24 +37,39 @@ describe("daily cup pick order", () => {
   it("team B can pick first", () => {
     expect(play(draft({ first_team: "B" }), 4)).toEqual(["B", "A", "A", "B"]);
   });
-  it("a passed turn goes to the other captain and a full team never gets a turn", () => {
+  it("a passed turn chooses the requested captain without a roster-size cutoff", () => {
     expect(turnTeam(draft({ turn_override: "B" }), base())).toBe("B");
     const full = [...base(), ...[1, 2, 3, 4].map((n) => entry(`a${n}`, "A", n))];
-    expect(turnTeam(draft({ turn_override: "A" }), full)).toBe("B");
+    expect(turnTeam(draft({ turn_override: "A", team_size: 2 }), full)).toBe("A");
   });
   it("no turn before the start, after the end or when the pool is empty", () => {
     expect(turnTeam(draft({ status: "setup" }), base())).toBeNull();
     expect(turnTeam(draft({ status: "completed" }), base())).toBeNull();
     expect(turnTeam(draft(), base().slice(0, 2))).toBeNull();
   });
+  it("allows any pool size and leaves teams uneven until the pool is empty", () => {
+    const d = draft({ team_size: 2, pick_order: "alternate" });
+    const entries = [entry("ca", "A", null, { is_captain: true }), entry("cb", "B", null, { is_captain: true }), ...Array.from({ length: 5 }, (_, i) => entry(`odd${i}`, null, null))];
+    const order: Team[] = [];
+    for (let i = 0; i < 5; i++) {
+      const team = turnTeam(d, entries)!;
+      order.push(team);
+      const free = entries.find((e) => e.team === null)!;
+      free.team = team; free.pick_no = i + 1;
+    }
+    expect(order).toEqual(["A", "B", "A", "B", "A"]);
+    expect(entries.filter((e) => e.team === "A")).toHaveLength(4);
+    expect(entries.filter((e) => e.team === "B")).toHaveLength(3);
+    expect(turnTeam(d, entries)).toBeNull();
+  });
 });
 
 describe("daily draft eight teams", () => {
-  const eight = () => [
+  const eight = (freeCount = 40) => [
     ...TEAMS.map((team) => entry(`cap${team}`, team, null, { is_captain: true })),
-    ...Array.from({ length: 40 }, (_, i) => entry(`free${i}`, null, null)),
+    ...Array.from({ length: freeCount }, (_, i) => entry(`free${i}`, null, null)),
   ];
-  it("supports eight separate captain rosters and completes at five players each", () => {
+  it("supports eight separate captain rosters and consumes the whole pool", () => {
     const d = draft({ team_count: 8 });
     const entries = eight();
     const order: Team[] = [];
@@ -65,8 +80,22 @@ describe("daily draft eight teams", () => {
       const free = entries.find((e) => e.team === null)!;
       free.team = team; free.pick_no = i + 1;
     }
-    expect(order).toEqual([...TEAMS, ...[...TEAMS].reverse(), ...TEAMS, ...[...TEAMS].reverse()]);
-    expect(TEAMS.map((team) => entries.filter((e) => e.team === team).length)).toEqual([5,5,5,5,5,5,5,5]);
+    expect(order).toEqual([...TEAMS, ...[...TEAMS].reverse(), ...TEAMS, ...[...TEAMS].reverse(), ...TEAMS]);
+    expect(TEAMS.map((team) => entries.filter((e) => e.team === team).length)).toEqual([6,6,6,6,6,6,6,6]);
+    expect(turnTeam(d, entries)).toBeNull();
+  });
+  it("keeps picking beyond five per team when the pool is not divisible by eight", () => {
+    const d = draft({ team_count: 8 });
+    const entries = eight(43);
+    const order: Team[] = [];
+    for (let i = 0; i < 43; i++) {
+      const team = turnTeam(d, entries)!;
+      order.push(team);
+      const free = entries.find((e) => e.team === null)!;
+      free.team = team; free.pick_no = i + 1;
+    }
+    expect(order).toHaveLength(43);
+    expect(TEAMS.map((team) => entries.filter((e) => e.team === team).length)).toEqual([6,6,6,6,6,7,7,7]);
     expect(turnTeam(d, entries)).toBeNull();
   });
   it("rotates circular picks from any of the eight teams", () => {
@@ -81,9 +110,9 @@ describe("daily draft eight teams", () => {
     }
     expect(order).toEqual(["H","A","B","C","D","E","F","G","H"]);
   });
-  it("honors a passed turn and skips full teams beyond B", () => {
+  it("honors a passed turn beyond B without skipping a full roster", () => {
     const entries = [...eight(), ...[1,2,3,4].map((n) => entry(`g${n}`, "G", n))];
-    expect(turnTeam(draft({ team_count: 8, turn_override: "G" }), entries)).toBe("H");
+    expect(turnTeam(draft({ team_count: 8, turn_override: "G" }), entries)).toBe("G");
   });
   it("recognizes the eighth captain and exports all eight teams", () => {
     const d = draft({ team_count: 8, captain_players: TEAMS.map((t) => `cap${t}`) });

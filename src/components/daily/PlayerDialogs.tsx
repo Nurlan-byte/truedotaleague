@@ -102,11 +102,10 @@ export function BulkImportDialog({ open, onOpenChange, existing }: { open: boole
         <p className="text-sm" role="status">Будет добавлено: {fresh.length}{skipped ? ` · уже есть в списке: ${skipped}` : ""}</p>
         {parsed.errors.length > 0 && <ul role="alert" className="max-h-28 overflow-y-auto text-sm text-destructive">{parsed.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
         <DialogFooter>
-          <Button disabled={!fresh.length || fresh.length > 300 || load.isPending} onClick={() => load.mutate(fresh, { onSuccess: () => { toast.success(`Добавлено игроков: ${fresh.length}`); setText(""); onOpenChange(false); } })}>
+          <Button disabled={!fresh.length || load.isPending} onClick={() => load.mutate(fresh, { onSuccess: () => { toast.success(`Добавлено игроков: ${fresh.length}`); setText(""); onOpenChange(false); } })}>
             {load.isPending ? "Добавляем…" : `Добавить ${fresh.length}`}
           </Button>
         </DialogFooter>
-        {fresh.length > 300 && <p role="alert" className="text-sm text-destructive">За один раз можно добавить не больше 300 игроков.</p>}
       </DialogContent>
     </Dialog>
   );
@@ -147,7 +146,7 @@ export function DiscordImportDialog({ open, onOpenChange, existing, secrets, onM
   const shown = searchDraftMembers(members, q);
   const add = useDailyPlayerAction((list: DraftMember[]) => dailyApi.importPlayers(list.map((m) => ({ nickname: m.name.slice(0, 40), discord: m.nick.slice(0, 40), mmr: m.rating ?? 0, dotabuff: "", positions: [], notes: "" }))));
   const addList = (list: DraftMember[]) => {
-    const fresh = list.filter((m) => !isTaken(m)).slice(0, 300);
+    const fresh = list.filter((m) => !isTaken(m));
     if (fresh.length) add.mutate(fresh, { onSuccess: () => toast.success(`Добавлено из Discord: ${fresh.length}`) });
   };
   return (

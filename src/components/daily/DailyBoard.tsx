@@ -115,7 +115,7 @@ export function DailyBoard({ draft, entries, isStaff, secrets, filter, onFilter 
       </div>
 
       <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {teams.map((team) => <TeamPanel key={team} entries={entries} team={team} size={draft.team_size} active={turn === team} large={broadcast} />)}
+        {teams.map((team) => <TeamPanel key={team} entries={entries} team={team} active={turn === team} large={broadcast} />)}
       </div>
 
       <Dialog open={!!target} onOpenChange={(open) => { if (!open) setTarget(null); }}>
@@ -166,7 +166,7 @@ export function CompletedView({ draft, entries, isStaff, canUndo }: { draft: Dai
         </div>
       </section>
       <div className="grid gap-5 lg:grid-cols-2">
-        {teams.map((team) => <TeamPanel key={team} entries={entries} team={team} size={draft.team_size} />)}
+        {teams.map((team) => <TeamPanel key={team} entries={entries} team={team} />)}
       </div>
       <section className="panel p-5" aria-label="История пиков">
         <h2 className="mb-3 text-lg font-bold">История пиков</h2>

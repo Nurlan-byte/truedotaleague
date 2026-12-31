@@ -95,8 +95,8 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
   const [manualOpen, setManualOpen] = useState(false);
   const secrets = useQuery(dailyPrivateQuery(isStaff));
   const [captainsOpen, setCaptainsOpen] = useState(false);
-  const [settings, setSettings] = useState({ title: draft.title, pick_order: draft.pick_order as string, team_size: draft.team_size, pick_seconds: draft.pick_seconds, first_team: draft.first_team as string });
-  const saveSettings = useDailyAction(() => dailyApi.updateDraft(draft.id, { ...settings, first_team: effectiveFirst }), "Настройки сохранены");
+  const [settings, setSettings] = useState({ title: draft.title, pick_order: draft.pick_order as string, pick_seconds: draft.pick_seconds, first_team: draft.first_team as string });
+  const saveSettings = useDailyAction(() => dailyApi.updateDraft(draft.id, { ...settings, team_size: draft.team_size, first_team: effectiveFirst }), "Настройки сохранены");
   const start = useDailyAction(() => dailyApi.start(draft.id), "Драфт начался");
   const active = players.filter((p) => p.active);
   const teams = draftTeams(draft);
@@ -104,12 +104,11 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
   const captainIds = draft.captain_players ?? [draft.captain_a_player, draft.captain_b_player];
   const captains = teams.map((_, i) => active.find((p) => p.id === captainIds[i]));
   const free = active.length - captains.filter(Boolean).length;
-  const needed = (draft.team_size - 1) * teams.length;
   const problems = [
     ...(captains.some((p) => !p) ? ["Выберите капитана для каждой команды"] : []),
     ...(free < 1 ? ["Добавьте игроков в пул"] : []),
   ];
-  const dirty = settings.title !== draft.title || settings.pick_order !== draft.pick_order || settings.team_size !== draft.team_size || settings.pick_seconds !== draft.pick_seconds || effectiveFirst !== draft.first_team;
+  const dirty = settings.title !== draft.title || settings.pick_order !== draft.pick_order || settings.pick_seconds !== draft.pick_seconds || effectiveFirst !== draft.first_team;
 
   return (
     <div className="grid gap-5">
@@ -137,12 +136,12 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
             </div>
             {problems.length > 0 && <ul className="text-sm text-muted-foreground">{problems.map((p) => <li key={p}>• {p}</li>)}</ul>}
             {dirty && <p className="text-sm text-muted-foreground">• Сохраните настройки перед стартом</p>}
-            {!problems.length && free < needed && <p className="text-sm text-muted-foreground">В пуле {free} свободных игроков, а для полных команд нужно {needed}. Драфт закончится, когда пул опустеет.</p>}
+            {!problems.length && <p className="text-sm text-muted-foreground">В пуле {free} свободных игроков. Количество участников не ограничено: пики продолжатся, пока общий пул не опустеет.</p>}
           </section>
 
           <section className="panel p-5" aria-label="Настройки драфта">
             <h2 className="text-lg font-bold">Настройки</h2>
-            <form className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(e) => { e.preventDefault(); saveSettings.mutate(undefined); }}>
+            <form className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => { e.preventDefault(); saveSettings.mutate(undefined); }}>
               <div className="grid gap-1.5 lg:col-span-1"><Label htmlFor="ds-title">Название</Label><Input id="ds-title" maxLength={80} value={settings.title} onChange={(e) => setSettings({ ...settings, title: e.target.value })} /></div>
               <div className="grid gap-1.5"><Label htmlFor="ds-order">Порядок пиков</Label>
                 <select id="ds-order" className={selectCls} value={settings.pick_order} onChange={(e) => setSettings({ ...settings, pick_order: e.target.value })}>
@@ -155,9 +154,8 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
                   {teams.map((team) => <option key={team} value={team}>Team {team}</option>)}
                 </select>
               </div>
-              <div className="grid gap-1.5"><Label htmlFor="ds-size">Игроков в команде</Label><Input id="ds-size" type="number" min={2} max={10} value={settings.team_size} onChange={(e) => setSettings({ ...settings, team_size: Number(e.target.value) })} /></div>
               <div className="grid gap-1.5"><Label htmlFor="ds-sec">Секунд на ход</Label><Input id="ds-sec" type="number" min={10} max={600} value={settings.pick_seconds} onChange={(e) => setSettings({ ...settings, pick_seconds: Number(e.target.value) })} /></div>
-              <div className="sm:col-span-2 lg:col-span-5"><Button type="submit" variant="secondary" disabled={!dirty || saveSettings.isPending}>{saveSettings.isPending ? "Сохраняем…" : "Сохранить настройки"}</Button></div>
+              <div className="sm:col-span-2 lg:col-span-4"><Button type="submit" variant="secondary" disabled={!dirty || saveSettings.isPending}>{saveSettings.isPending ? "Сохраняем…" : "Сохранить настройки"}</Button></div>
             </form>
           </section>
           <DiscordImportDialog open={addOpen} onOpenChange={setAddOpen} existing={players} secrets={secrets.data ?? []} onManual={() => setManualOpen(true)} />

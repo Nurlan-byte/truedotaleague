@@ -30,7 +30,7 @@ export const positionLabel = (positions: readonly number[] | null | undefined) =
 export const STATUS_LABEL: Record<DraftStatus, string> = { setup: "Подготовка", live: "Идёт драфт", paused: "Пауза", completed: "Завершён" };
 
 /** Whose pick it is; mirrors the database rule so every screen agrees with the server. */
-export function turnTeam(draft: Pick<DailyDraft, "status" | "pick_order" | "team_size" | "first_team" | "turn_override" | "team_count">, entries: Pick<DailyEntry, "team" | "pick_no">[]): Team | null {
+export function turnTeam(draft: Pick<DailyDraft, "status" | "pick_order" | "first_team" | "turn_override" | "team_count">, entries: Pick<DailyEntry, "team" | "pick_no">[]): Team | null {
   if (draft.status !== "live" && draft.status !== "paused") return null;
   const picks = entries.filter((e) => e.pick_no !== null).length;
   const teams = draftTeams(draft);
@@ -39,12 +39,7 @@ export function turnTeam(draft: Pick<DailyDraft, "status" | "pick_order" | "team
   const round = Math.floor(picks / teams.length);
   const offset = draft.pick_order === "snake" && round % 2 === 1 ? teams.length - 1 - picks % teams.length : picks % teams.length;
   const scheduled = draft.turn_override ?? teams[(firstIndex + offset) % teams.length]!;
-  const index = Math.max(0, teams.indexOf(scheduled));
-  for (let i = 0; i < teams.length; i++) {
-    const team = teams[(index + i) % teams.length]!;
-    if (entries.filter((e) => e.team === team).length < draft.team_size) return team;
-  }
-  return null;
+  return teams.includes(scheduled) ? scheduled : teams[0] ?? null;
 }
 
 export function teamRoster(entries: DailyEntry[], team: Team): DailyEntry[] {
