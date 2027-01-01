@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  TEAMS, dailyError, draftTeams, exportCsv, exportDiscord, filterPool, parsePlayerList, playerStatus, positionLabel, remainingSeconds, teamMmr, turnTeam,
+  teamLabel, dailyError, draftTeams, exportCsv, exportDiscord, filterPool, parsePlayerList, playerStatus, positionLabel, remainingSeconds, teamMmr, turnTeam,
   type DailyDraft, type DailyEntry, type Team,
 } from "./daily-cup";
+
+const TEAMS = draftTeams({ team_count: 8 });
 
 const draft = (over: Partial<DailyDraft> = {}): DailyDraft => ({
   id: "d", title: "Daily Cup #1", status: "live", pick_order: "snake", team_size: 5, pick_seconds: 60, first_team: "A",
@@ -121,6 +123,40 @@ describe("daily draft eight teams", () => {
     expect(playerStatus({ id: "capH", active: true }, d, entries)).toBe("captain");
     expect(exportCsv(d, entries)).toContain("Team capH,Captain,,capH,1000");
     expect(exportDiscord(d, entries)).toContain("**Team capH**");
+  });
+});
+
+describe("unlimited daily captains", () => {
+  it("generates team labels beyond eight and beyond the alphabet", () => {
+    expect([7, 8, 25, 26, 27, 51, 52, 701, 702].map(teamLabel)).toEqual(["H", "I", "Z", "AA", "AB", "AZ", "BA", "ZZ", "AAA"]);
+    expect(draftTeams({ team_count: 1000 })).toHaveLength(1000);
+    expect(draftTeams({ captain_players: Array(30).fill(null), team_count: 2 })).toHaveLength(30);
+  });
+  it.each(["alternate", "snake"] as const)("picks through thirty teams in %s order from AA", (pick_order) => {
+    const teams = draftTeams({ team_count: 30 });
+    const d = draft({ team_count: 30, pick_order, first_team: "AA" });
+    const entries = [...teams.map((t) => entry(`cap${t}`, t, null, { is_captain: true })), ...Array.from({ length: 61 }, (_, i) => entry(`free${i}`, null, null))];
+    const cycle = [...teams.slice(26), ...teams.slice(0, 26)];
+    const order: Team[] = [];
+    for (let i = 0; i < 61; i++) {
+      const t = turnTeam(d, entries)!;
+      order.push(t);
+      const e = entries.find((e) => e.team === null)!;
+      e.team = t; e.pick_no = i + 1;
+    }
+    expect(order).toEqual([...cycle, ...(pick_order === "snake" ? [...cycle].reverse() : cycle), "AA"]);
+    expect(turnTeam(d, entries)).toBeNull();
+    expect(turnTeam({ ...d, turn_override: "AD" }, [...entries, entry("extra", null, null)])).toBe("AD");
+  });
+  it("recognizes setup captains beyond B and keeps legacy captain fallback", () => {
+    expect(playerStatus({ id: "capAA", active: true }, draft({ status: "setup", captain_players: [...Array(26).fill(null), "capAA"] }), [])).toBe("captain");
+    expect(playerStatus({ id: "cb", active: true }, draft({ status: "setup" }), [])).toBe("captain");
+  });
+  it("exports rosters beyond eight teams", () => {
+    const d = draft({ team_count: 30 });
+    const entries = [entry("capAD", "AD", null, { is_captain: true })];
+    expect(exportCsv(d, entries)).toContain("Team capAD,Captain,,capAD,1000");
+    expect(exportDiscord(d, entries)).toContain("**Team capAD**");
   });
 });
 

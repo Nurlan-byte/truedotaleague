@@ -1,6 +1,18 @@
-export const TEAMS = ["A", "B", "C", "D", "E", "F", "G", "H"] as const;
-export type Team = typeof TEAMS[number];
-export const draftTeams = (draft: { team_count?: number }) => TEAMS.slice(0, draft.team_count ?? 2);
+export type Team = string;
+/** Spreadsheet-style labels preserve A–H and extend without a fixed team limit. */
+export function teamLabel(index: number): Team {
+  let n = index + 1;
+  let label = "";
+  while (n > 0) {
+    label = String.fromCharCode(65 + (n - 1) % 26) + label;
+    n = Math.floor((n - 1) / 26);
+  }
+  return label;
+}
+export const captainPlayers = (draft: Pick<DailyDraft, "captain_players" | "captain_a_player" | "captain_b_player">) =>
+  draft.captain_players ?? [draft.captain_a_player, draft.captain_b_player];
+export const draftTeams = (draft: { team_count?: number; captain_players?: (string | null)[] }) =>
+  Array.from({ length: draft.captain_players?.length ?? draft.team_count ?? 2 }, (_, i) => teamLabel(i));
 export type DraftStatus = "setup" | "live" | "paused" | "completed";
 export type PickOrder = "snake" | "alternate";
 
@@ -69,7 +81,7 @@ export const PLAYER_STATUS_LABEL: Record<PlayerStatus, string> = { available: "�
 
 export function playerStatus(player: Pick<DailyPlayer, "id" | "active">, draft: DailyDraft | null, entries: DailyEntry[]): PlayerStatus {
   if (draft && draft.status !== "completed") {
-    if (draft.captain_a_player === player.id || draft.captain_b_player === player.id) return "captain";
+    if (captainPlayers(draft).includes(player.id)) return "captain";
     const entry = entries.find((e) => e.player_id === player.id);
     if (entry?.is_captain) return "captain";
     if (entry?.team) return "in_team";
@@ -176,7 +188,7 @@ const ERRORS: Record<string, string> = {
   not_in_setup: "Драфт уже начался — настройки и капитаны меняются только до старта.",
   same_captain: "Капитаны должны быть разными игроками.",
   captain_not_in_pool: "Капитан должен быть в общем списке и участвовать в драфте.",
-  bad_captain_count: "Выберите от 2 до 8 команд.",
+  bad_captain_count: "Выберите минимум две команды. Верхнего предела нет.",
   captains_required: "Выберите капитана для каждой команды.",
   pool_empty: "В пуле нет игроков для выбора. Добавьте игроков.",
   draft_paused: "Драфт на паузе. Продолжите его, чтобы выбирать игроков.",

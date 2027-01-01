@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { useDailyAction } from "@/hooks/use-daily-cup";
 import { dailyApi, dailyPrivateQuery } from "@/lib/daily-cup-api";
-import { STATUS_LABEL, TEAMS, draftTeams, filterPool, positionLabel, type DailyDraft, type DailyPlayer, type Team } from "@/lib/daily-cup";
+import { STATUS_LABEL, captainPlayers, teamLabel, draftTeams, filterPool, positionLabel, type DailyDraft, type DailyPlayer, type Team } from "@/lib/daily-cup";
 import { DiscordImportDialog, PlayerFormDialog } from "./PlayerDialogs";
 import { selectCls, teamBorder, teamText } from "./shared";
 
@@ -39,7 +39,7 @@ function CaptainCard({ team, player }: { team: Team; player: DailyPlayer | undef
 }
 
 function CaptainsDialog({ open, onOpenChange, draft, players }: { open: boolean; onOpenChange: (open: boolean) => void; draft: DailyDraft; players: DailyPlayer[] }) {
-  const initial = () => draft.captain_players ?? [draft.captain_a_player, draft.captain_b_player];
+  const initial = () => captainPlayers(draft);
   const [captains, setCaptains] = useState<(string | null)[]>(initial);
   const [slot, setSlot] = useState(0);
   const [q, setQ] = useState("");
@@ -53,27 +53,24 @@ function CaptainsDialog({ open, onOpenChange, draft, players }: { open: boolean;
       <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1rem)] flex-col gap-3 overflow-y-auto p-4 sm:max-w-3xl sm:p-6">
         <DialogHeader>
           <DialogTitle>Выбор капитанов</DialogTitle>
-          <DialogDescription>Количество игроков не ограничено. Выберите от 2 до 8 команд и назначьте каждой капитана из общего списка. Затем модератор делает пики по очереди до окончания пула.</DialogDescription>
+          <DialogDescription>Количество игроков, команд и капитанов не ограничено. Создайте минимум две команды и назначьте каждой своего капитана из общего списка. Затем модератор делает пики по очереди до окончания пула.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-1.5"><Label htmlFor="captain-count">Количество команд</Label>
-          <select id="captain-count" className={selectCls} value={captains.length} onChange={(e) => {
-            const count = Number(e.target.value);
-            setCaptains((prev) => Array.from({ length: count }, (_, i) => prev[i] ?? null));
-            setSlot((prev) => Math.min(prev, count - 1));
-          }}>{[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} команд · {n} капитанов</option>)}</select>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button variant="outline" onClick={() => { setSlot(captains.length); setCaptains((prev) => [...prev, null]); }}>Добавить команду</Button>
+          <Button variant="outline" disabled={captains.length <= 2} onClick={() => { setCaptains((prev) => prev.slice(0, -1)); setSlot((prev) => Math.min(prev, captains.length - 2)); }}>Убрать последнюю команду</Button>
         </div>
         <p className="text-sm text-muted-foreground">Назначено капитанов: {captains.filter(Boolean).length}. Команд: {captains.length}. Нажмите на команду, затем на игрока.</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {captains.map((id, index) => <Button key={TEAMS[index]} variant={slot === index ? "default" : "outline"} className="h-auto min-w-0 flex-col items-start px-3 py-2" aria-pressed={slot === index} aria-label={`Назначить капитана Team ${TEAMS[index]}`} onClick={() => setSlot(index)}>
-            <span>Team {TEAMS[index]}</span><span className="block w-full truncate text-xs">{players.find((p) => p.id === id)?.nickname ?? "Не выбран"}</span>
+        <div className="grid max-h-64 shrink-0 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-4">
+          {captains.map((id, index) => <Button key={teamLabel(index)} variant={slot === index ? "default" : "outline"} className="h-auto min-w-0 flex-col items-start px-3 py-2" aria-pressed={slot === index} aria-label={`Назначить капитана Team ${teamLabel(index)}`} onClick={() => setSlot(index)}>
+            <span>Team {teamLabel(index)}</span><span className="block w-full truncate text-xs">{players.find((p) => p.id === id)?.nickname ?? "Не выбран"}</span>
           </Button>)}
         </div>
         <Input aria-label="Поиск капитана" placeholder="Поиск по нику" value={q} onChange={(e) => setQ(e.target.value)} />
         <ul className="grid min-h-16 max-h-72 shrink gap-2 overflow-y-auto">
           {pool.map((p) => (
             <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border px-3 py-2">
-              <span className="min-w-0"><span className="block truncate font-semibold">{p.nickname}</span><span className="block text-xs text-muted-foreground">{p.mmr.toLocaleString("ru-RU")} MMR · {positionLabel(p.positions)}{captains.includes(p.id) ? ` · Капитан Team ${TEAMS[captains.indexOf(p.id)]}` : ""}</span></span>
-              <Button size="sm" variant={captains[slot] === p.id ? "default" : "outline"} aria-pressed={captains[slot] === p.id} aria-label={`${p.nickname} — капитан Team ${TEAMS[slot]}`} onClick={() => choose(p.id)}>Team {TEAMS[slot]}</Button>
+              <span className="min-w-0"><span className="block truncate font-semibold">{p.nickname}</span><span className="block text-xs text-muted-foreground">{p.mmr.toLocaleString("ru-RU")} MMR · {positionLabel(p.positions)}{captains.includes(p.id) ? ` · Капитан Team ${teamLabel(captains.indexOf(p.id))}` : ""}</span></span>
+              <Button size="sm" variant={captains[slot] === p.id ? "default" : "outline"} aria-pressed={captains[slot] === p.id} aria-label={`${p.nickname} — капитан Team ${teamLabel(slot)}`} onClick={() => choose(p.id)}>Team {teamLabel(slot)}</Button>
             </li>
           ))}
           {!pool.length && <li className="text-sm text-muted-foreground">Никого не найдено. Добавьте игроков в общий список.</li>}
@@ -101,7 +98,7 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
   const active = players.filter((p) => p.active);
   const teams = draftTeams(draft);
   const effectiveFirst = teams.includes(settings.first_team as Team) ? settings.first_team : draft.first_team;
-  const captainIds = draft.captain_players ?? [draft.captain_a_player, draft.captain_b_player];
+  const captainIds = captainPlayers(draft);
   const captains = teams.map((_, i) => active.find((p) => p.id === captainIds[i]));
   const free = active.length - captains.filter(Boolean).length;
   const problems = [
@@ -121,7 +118,7 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
 
       <section className="panel p-5" aria-label="Капитаны">
         <p className="mb-3 text-sm font-semibold">Команд: {teams.length} · Назначено капитанов: {captains.filter(Boolean).length}</p>
-        <p className="mb-3 text-sm text-muted-foreground">Количество участников не ограничено. Все остальные игроки остаются в общем пуле для пиков.</p>
+        <p className="mb-3 text-sm text-muted-foreground">Количество участников, команд и капитанов не ограничено. Все остальные игроки остаются в общем пуле для пиков.</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{teams.map((team, i) => <CaptainCard key={team} team={team} player={captains[i]} />)}</div>
         {!isStaff && <p className="mt-4 text-sm text-muted-foreground">Драфт «{draft.title}» готовится: в пуле {active.length} игроков. Страница обновится сама, когда модератор начнёт.</p>}
       </section>

@@ -309,6 +309,13 @@
       "when": 1798710325365,
       "tag": "0043_daily_draft_unlimited_pool",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798826957860,
+      "tag": "0044_daily_unlimited_captains",
+      "breakpoints": true
     }
   ]
 }

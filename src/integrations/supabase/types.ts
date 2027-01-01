@@ -1856,6 +1856,7 @@ export type Database = {
         }
         Returns: string[]
       }
+      daily_team_label: { Args: { p_index: number }; Returns: string }
       daily_turn: {
         Args: {
           _d: Omit<
