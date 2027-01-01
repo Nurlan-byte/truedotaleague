@@ -53,7 +53,7 @@ function CaptainsDialog({ open, onOpenChange, draft, players }: { open: boolean;
       <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1rem)] flex-col gap-3 overflow-y-auto p-4 sm:max-w-3xl sm:p-6">
         <DialogHeader>
           <DialogTitle>Выбор капитанов</DialogTitle>
-          <DialogDescription>Выберите от 2 до 8 команд. У каждой — свой капитан из общего списка. Пики за всех делает модератор.</DialogDescription>
+          <DialogDescription>Количество игроков не ограничено. Выберите от 2 до 8 команд и назначьте каждой капитана из общего списка. Затем модератор делает пики по очереди до окончания пула.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-1.5"><Label htmlFor="captain-count">Количество команд</Label>
           <select id="captain-count" className={selectCls} value={captains.length} onChange={(e) => {
@@ -62,7 +62,7 @@ function CaptainsDialog({ open, onOpenChange, draft, players }: { open: boolean;
             setSlot((prev) => Math.min(prev, count - 1));
           }}>{[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} команд · {n} капитанов</option>)}</select>
         </div>
-        <p className="text-sm text-muted-foreground">Выбрано капитанов: {captains.filter(Boolean).length} из {captains.length}. Нажмите на команду, затем на игрока.</p>
+        <p className="text-sm text-muted-foreground">Назначено капитанов: {captains.filter(Boolean).length}. Команд: {captains.length}. Нажмите на команду, затем на игрока.</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {captains.map((id, index) => <Button key={TEAMS[index]} variant={slot === index ? "default" : "outline"} className="h-auto min-w-0 flex-col items-start px-3 py-2" aria-pressed={slot === index} aria-label={`Назначить капитана Team ${TEAMS[index]}`} onClick={() => setSlot(index)}>
             <span>Team {TEAMS[index]}</span><span className="block w-full truncate text-xs">{players.find((p) => p.id === id)?.nickname ?? "Не выбран"}</span>
@@ -120,7 +120,8 @@ export function DailySetup({ draft, players, isStaff, completedCount }: { draft:
       </div>
 
       <section className="panel p-5" aria-label="Капитаны">
-        <p className="mb-3 text-sm font-semibold">Команд: {teams.length} · Капитанов: {captains.filter(Boolean).length}/{teams.length}</p>
+        <p className="mb-3 text-sm font-semibold">Команд: {teams.length} · Назначено капитанов: {captains.filter(Boolean).length}</p>
+        <p className="mb-3 text-sm text-muted-foreground">Количество участников не ограничено. Все остальные игроки остаются в общем пуле для пиков.</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{teams.map((team, i) => <CaptainCard key={team} team={team} player={captains[i]} />)}</div>
         {!isStaff && <p className="mt-4 text-sm text-muted-foreground">Драфт «{draft.title}» готовится: в пуле {active.length} игроков. Страница обновится сама, когда модератор начнёт.</p>}
       </section>
