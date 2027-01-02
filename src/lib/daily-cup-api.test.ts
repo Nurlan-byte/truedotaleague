@@ -31,3 +31,11 @@ describe("unlimited daily player imports", () => {
     expect(rpc).toHaveBeenCalledTimes(2);
   });
 });
+describe("unlimited daily captain submission", () => {
+  it("sends every selected captain without cutting the array at eight", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    const captains = Array.from({ length: 30 }, (_, i) => `captain-${i}`);
+    await dailyApi.setCaptains("draft", captains);
+    expect(rpc).toHaveBeenLastCalledWith("daily_set_captains_multi", { p_draft: "draft", p_captains: captains });
+  });
+});
